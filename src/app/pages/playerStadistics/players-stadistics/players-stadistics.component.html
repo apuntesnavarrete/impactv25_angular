@@ -1,3 +1,24 @@
+<div *ngIf="tokensTotales > 0" class="token-card">
+  <div class="token-card-header">
+    📊 Consumo de Tokens (Gemini API)
+  </div>
+  <div class="token-card-body">
+    <div class="token-item">
+      <span>Tokens de Entrada (Prompt + Imagen):</span>
+      <strong>{{ tokensEntrada }}</strong>
+    </div>
+    <div class="token-item">
+      <span>Tokens de Salida (Respuesta JSON):</span>
+      <strong>{{ tokensSalida }}</strong>
+    </div>
+    <hr class="token-divider">
+    <div class="token-item total">
+      <span>Tokens Totales Utilizados:</span>
+      <span class="badge-total">{{ tokensTotales }}</span>
+    </div>
+  </div>
+</div>
+
 <!-- 1. DISCREPANCIAS GENERALES DEL PARTIDO -->
   <div *ngIf="discrepanciasGenerales.length > 0" style="margin-top: 20px; background: #fff1f2; border: 1px solid #fecdd3; padding: 15px; border-radius: 6px;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">

@@ -31,6 +31,11 @@ equipoDos: string = '';
   iaCargandoNarrativa: boolean = false;
 
 
+  inputTokens = 0;
+outputTokens = 0;
+totalTokens = 0;
+tokensNarrativa: any = null;
+
 constructor(
     private route: ActivatedRoute,
     private tournamentService: TournamentsApiService,
@@ -177,14 +182,24 @@ generarNarrativaConIA(partido: any): void {
               const historial = this.obtenerHistorialEquipos(partido);
 
               // 3. Llamamos a Gemini pasándole TODO, incluyendo los anotadores reales
-              const cronica = await this.geminiService.generarNarrativaPartido(
-                nombreLiga,
-                partidoActual,
-                historial,
-                tablaGeneral
-              );
+const respuesta = await this.geminiService.generarNarrativaPartido(
+  nombreLiga,
+  partidoActual,
+  historial,
+  tablaGeneral
+);
 
-              this.narrativaResultado = cronica;
+this.narrativaResultado = respuesta.narrativa;
+this.tokensNarrativa = respuesta.usageMetadata;
+
+const input = respuesta.usageMetadata.promptTokenCount;
+const output = respuesta.usageMetadata.candidatesTokenCount;
+
+console.log(`Entrada: ${input}`);
+console.log(`Salida: ${output}`);
+console.log(`Total: ${input + output}`);
+
+console.log(this.tokensNarrativa);
             } catch (error) {
               console.error('Error procesando la narrativa con Gemini:', error);
               alert('Ocurrió un error al generar la narrativa.');

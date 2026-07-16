@@ -31,6 +31,10 @@ formularioAwayCompletado = false;
 manualJsonInput: string = '';  // para guardar el texto del JSON
 manualJsonError: string = '';  // para mostrar errores
 
+tokensEntrada: number = 0;
+tokensSalida: number = 0;
+tokensTotales: number = 0;
+
 // 2. Variables nuevas para el prototipo de IA
   imagenCedula: File | null = null;
   iaCargando = false;
@@ -113,6 +117,11 @@ discrepanciasGenerales: string[] = [];
 this.discrepanciasLocal = respuestaIA.discrepanciasLocal || [];
 this.discrepanciasVisitante = respuestaIA.discrepanciasVisitante || [];
 this.discrepanciasGenerales = respuestaIA.discrepanciasGenerales || [];
+
+// 🔹 AQUÍ ASIGNAMOS LOS TOKENS DESDE LA RESPUESTA
+    this.tokensEntrada = respuestaIA.usageMetadata?.promptTokenCount || 0;
+    this.tokensSalida = respuestaIA.usageMetadata?.candidatesTokenCount || 0;
+    this.tokensTotales = respuestaIA.usageMetadata?.totalTokenCount || 0;
 
       // 🔹 AUTO-RELLENADO INTELIGENTE Y DINÁMICO:
       

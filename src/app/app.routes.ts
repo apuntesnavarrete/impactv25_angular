@@ -33,6 +33,7 @@ import { InicioRostersComponent } from './pages/rosters/inicio_rosters/inicio-ro
 import { VernewplayerStadisticsComponent } from './pages/playerStadistics/vernewplayer-stadistics/vernewplayer-stadistics.component';
 import { RollvisualComponent } from './components/rollvisual/rollvisual.component';
 import { RegistrosAguigolComponent } from './pages/registrosAguigol/registros-aguigol/registros-aguigol.component';
+import { RegistrosEquipoComponent } from './pages/registros-equipo/registros-equipo.component';
 
 export const routes: Routes = [
   { path: '', component: HomeComponent }, // Nueva página "Jugadores"
@@ -87,6 +88,8 @@ export const routes: Routes = [
   { path: ':liga', component: MenuLigaComponent },
     { path: 'AGUIGOL/roll', component: RollvisualComponent },
      { path: 'AGUIGOL/registros', component: RegistrosAguigolComponent },
+          { path: ':liga/registroImprimir', component: RegistrosEquipoComponent },
+
   { path: ':liga/:Categoria', component: MenuCategoriaComponent },
 
   { path: ':liga/:Categoria/primera/addequipos', component: EquiposInicioComponent },

@@ -1,0 +1,183 @@
+<select [(ngModel)]="modo">
+    <option value="frente">Frente</option>
+    <option value="reverso">Reverso</option>
+</select>
+
+<div class="herramientas-registros">
+
+    <div class="selectores">
+
+        <label>Categoría</label>
+
+        <select
+            [(ngModel)]="categoriaSeleccionada"
+            (change)="onCategoriaChange()">
+
+            <option value="">Seleccione una categoría</option>
+
+            <option
+                *ngFor="let categoria of categoryNames"
+                [value]="categoria">
+
+                {{ categoria }}
+
+            </option>
+
+        </select>
+
+        <label>Equipo</label>
+
+        <select
+            [(ngModel)]="equipoSeleccionado"
+            (change)="onEquipoChange()">
+
+            <option [ngValue]="null">
+                Seleccione un equipo
+            </option>
+
+            <option
+                *ngFor="let equipo of equipos"
+                [ngValue]="equipo">
+
+                {{ equipo.teams.name }}
+
+            </option>
+
+        </select>
+
+    </div>
+
+    <button
+        class="btn-descargar"
+        (click)="descargarJornadaCompleta()"
+        [disabled]="paginas.length == 0">
+
+        Descargar PDF
+
+    </button>
+
+</div>
+
+<div
+    class="sin-registros"
+    *ngIf="paginas.length==0">
+
+    Seleccione una categoría y un equipo.
+
+</div>
+
+<div
+    #jornadaEquipo
+    *ngIf="paginas.length>0">
+
+    <div
+        *ngFor="let pagina of paginas; let ultimo = last"
+        class="cedula-carta">
+
+        <div class="lista-registros">
+
+            <!-- ========================= -->
+            <!-- FRENTE -->
+            <!-- ========================= -->
+
+            <ng-container *ngIf="modo=='frente'">
+
+                <div
+                    *ngFor="let jugador of obtener8Jugadores(pagina)"
+                    class="card-jugador">
+
+        <div class="card-header">
+
+    <div class="header-izquierda">
+
+        <img
+            class="logo-liga"
+            src="{{ apiruta }}/teams/aguigol.png"
+            alt="Liga">
+
+        <span class="categoria">
+            Aguigol-{{ jugador.categoria || 'Categoría' }}
+        </span>
+
+    </div>
+
+    <div class="header-derecha">
+
+        <span class="equipo">
+            {{ jugador.equipo || 'Equipo' }}
+        </span>
+
+      <img
+            *ngIf="jugador.logoEquipo"
+            class="logo-equipo"
+  [src]="apiruta + '/teams/' + jugador.logoEquipo"
+              alt="Equipo">
+
+    </div>
+
+</div>
+
+                    <div class="card-body">
+
+                        <div class="foto">
+
+                            <img
+                                *ngIf="jugador.foto"
+                                [src]="apiruta + '/participants/' + jugador.foto"
+                                alt="Jugador">
+
+                        </div>
+
+                        <div class="datos">
+
+                            <div class="dato">
+                                <strong>ID:</strong>
+                                {{ jugador.id || '____' }}
+                            </div>
+
+                            <div class="dato">
+                                <strong>#</strong>
+                                {{ jugador.dorsal || '__' }}
+                            </div>
+
+                            <div class="nombre">
+                                {{ jugador.nombre || '____________________________________' }}
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </ng-container>
+
+            <!-- ========================= -->
+            <!-- REVERSO -->
+            <!-- ========================= -->
+
+            <ng-container *ngIf="modo=='reverso'">
+
+                <div
+                    *ngFor="let jugador of obtener8JugadoresReverso(pagina)"
+                    class="card-reverso">
+
+                    <img
+                        class="imagen-ine"
+                        [src]="apiruta + '/ine/' + jugador.id + '.jpg'"
+                        alt="INE">
+
+                </div>
+
+            </ng-container>
+
+        </div>
+
+        <div
+            *ngIf="!ultimo"
+            class="salto-de-pagina">
+        </div>
+
+    </div>
+
+</div>

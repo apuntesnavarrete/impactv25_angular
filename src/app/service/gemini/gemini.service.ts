@@ -22,50 +22,61 @@ export class GeminiService {
     });
   }
 
-  async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<any> {
-    const model = this.ai.getGenerativeModel({ model: "gemini-2.5-flash" });
-    const imagenData = await this.fileToGenerativePart(imagenFile);
+async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<any> {
+  const model = this.ai.getGenerativeModel({ model: "gemini-2.5-flash" });
+  const imagenData = await this.fileToGenerativePart(imagenFile);
 
-    const prompt = `
-      Eres un sistema automatizado experto para el control de ligas de fútbol. 
-      Analiza la imagen de la cédula del partido y compárala con este JSON de la Base de Datos Oficial para identificar a los jugadores:
-      ${JSON.stringify(baseDatosOficial)}
+  const prompt = `
+    Eres un sistema automatizado experto para el control de ligas de fútbol. 
+    Analiza la imagen de la cédula del partido y compárala con este JSON de la Base de Datos Oficial para identificar a los jugadores:
+    ${JSON.stringify(baseDatosOficial)}
 
-      REGLA CRÍTICA DE DISEÑO DE CÉDULA:
-      Identifica visualmente cuál de los dos formatos de cédula se está usando en la imagen y aplica sus reglas:
+    REGLA CRÍTICA DE DISEÑO DE CÉDULA:
+    Identifica visualmente cuál de los dos formatos de cédula se está usando en la imagen y aplica sus reglas:
+    
+    - FORMATO A (Nombres Impresos): Los nombres e IDs ya vienen impresos en celdas fijas. La asistencia se marca manualmente en el cuadro al lado del ID. 
+      * Una palomita ("✓") significa "asistio": true.
+      * Un cuadro vacío o con una "X" significa "asistio": false.
+      * Si hay filas vacías al final con nombres e información escrita totalmente a mano, son altas manuales. Búscaros en la lista oficial por su nombre o dorsal.
       
-      - FORMATO A (Nombres Impresos): Los nombres e IDs ya vienen impresos en celdas fijas. La asistencia se marca manualmente en el cuadro al lado del ID. 
-        * Una palomita ("✓") significa "asistio": true.
-        * Un cuadro vacío o con una "X" significa "asistio": false.
-        * Si hay filas vacías al final con nombres e información escrita totalmente a mano, son altas manuales. Búscalos en la lista oficial por su nombre o dorsal.
-        
-      - FORMATO B (Totalmente Manuscrito): Los nombres y dorsales están escritos a mano desde cero en filas vacías.
-        * Si el nombre del jugador aparece escrito, significa "asistio": true. Si no aparece, "asistio": false.
+    - FORMATO B (Totalmente Manuscrito): Los nombres y dorsales están escritos a mano desde cero en filas vacías.
+      * Si el nombre del jugador aparece escrito, significa "asistio": true. Si no aparece, "asistio": false.
 
-      INSTRUCCIONES DE PROCESAMIENTO GENERAL:
-      1. Determina la asistencia para cada equipo (${baseDatosOficial.nombreLocal} y ${baseDatosOficial.nombreVisitante}) usando las reglas del formato detectado.
-      2. Asigna la asistencia ("asistio": true/false) mapeando los jugadores encontrados con sus respectivos IDs de la lista oficial (rosterLocal y rosterVisitante).
-      3. Cuenta los goles anotados por cada jugador según la cuadrícula o sección de goles en la cédula. Relaciona los dorsales anotados en la cuadrícula de goles con los IDs de los jugadores.
-      4. Identifica errores humanos comunes del árbitro: por ejemplo, si en la tabla de goles anotó un número de ID del sistema en lugar de un número de dorsal válido, si anotó un dorsal que no existe en el roster, o marcas confusas. Agrega estos detalles en el arreglo de "discrepancias".
+    INSTRUCCIONES DE PROCESAMIENTO GENERAL:
+    1. Determina la asistencia para cada equipo (${baseDatosOficial.nombreLocal} y ${baseDatosOficial.nombreVisitante}) usando las reglas del formato detectado.
+    2. Asigna la asistencia ("asistio": true/false) mapeando los jugadores encontrados con sus respectivos IDs de la lista oficial (rosterLocal y rosterVisitante).
+    3. Cuenta los goles anotados por cada jugador según la cuadrícula o sección de goles en la cédula. Relaciona los dorsales anotados en la cuadrícula de goles con los IDs de los jugadores.
+    4. Identifica errores humanos comunes del árbitro: por ejemplo, si en la tabla de goles anotó un número de ID del sistema en lugar de un número de dorsal válido, si anotó un dorsal que no existe en el roster, o marcas confusas. Agrega estos detalles en el arreglo de "discrepancias".
 
-      Devuelve ESTRICTAMENTE un objeto JSON con el siguiente formato, sin texto extra, código markdown o saludos fuera del JSON:
-      {
-        "discrepanciasLocal": ["Errores específicos del equipo local"],
-        "discrepanciasVisitante": ["Errores específicos del equipo visitante"],
-        "discrepanciasGenerales": ["Errores del partido en general, si los hay"],
-        "jugadoresLocal": [
-          { "id": 123, "asistio": true, "goles": 2 }
-        ],
-        "jugadoresVisitante": [
-          { "id": 456, "asistio": false, "goles": 0 }
-        ]
-      }
-    `;
+    Devuelve ESTRICTAMENTE un objeto JSON con el siguiente formato, sin texto extra, código markdown o saludos fuera del JSON:
+    {
+      "discrepanciasLocal": ["Errores específicos del equipo local"],
+      "discrepanciasVisitante": ["Errores específicos del equipo visitante"],
+      "discrepanciasGenerales": ["Errores del partido en general, si los hay"],
+      "jugadoresLocal": [
+        { "id": 123, "asistio": true, "goles": 2 }
+      ],
+      "jugadoresVisitante": [
+        { "id": 456, "asistio": false, "goles": 0 }
+      ]
+    }
+  `;
 
-    const result = await model.generateContent([prompt, imagenData]);
-    const jsonLimpio = result.response.text().replace(/```json|```/g, '').trim();
-    return JSON.parse(jsonLimpio);
-  }
+  const result = await model.generateContent([prompt, imagenData]);
+  
+  // 1. Limpiar y parsear el JSON de la IA
+  const jsonLimpio = result.response.text().replace(/```json|```/g, '').trim();
+  const datosEstructurados = JSON.parse(jsonLimpio);
+
+  // 2. Extraer los metadatos de los tokens de la respuesta original
+  const metadatosTokens = result.response.usageMetadata;
+console.log(baseDatosOficial)
+  // 3. Juntar todo en un solo objeto para el componente
+  return {
+    ...datosEstructurados,
+    usageMetadata: metadatosTokens
+  };
+}
 
   // ==========================================
   // NUEVO MÉTODO: GENERAR NARRATIVA DINÁMICA
@@ -75,7 +86,7 @@ export class GeminiService {
     partidoActual: any, 
     historialEquipos: any, 
     tablaGeneral: any
-  ): Promise<string> {
+  ): Promise<any> {
     const model = this.ai.getGenerativeModel({ model: "gemini-2.5-flash" });
 
     const prompt = `
@@ -123,9 +134,12 @@ export class GeminiService {
       
       5. IDIOMA: Responde siempre en español. No agregues formatos de código como \`\`\` o textos extras fuera de la crónica deportiva.
     `;
+const result = await model.generateContent(prompt);
 
-    const result = await model.generateContent(prompt);
-    return result.response.text();
+return {
+  narrativa: result.response.text(),
+  usageMetadata: result.response.usageMetadata
+};
   }
 
   // ==========================================
