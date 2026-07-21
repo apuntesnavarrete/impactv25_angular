@@ -71,6 +71,10 @@ modo: 'frente' | 'reverso' = 'frente';
   // Páginas para imprimir
   paginas: Jugador[][] = [];
 
+mostrarEditorJson = false;
+
+jsonJugadores = '';
+
   constructor(
 
     private route: ActivatedRoute,
@@ -220,6 +224,7 @@ this.torneoSeleccionado = this.torneos[this.torneos.length - 1];
           console.log(this.jugadores);
 
           this.dividirJugadores();
+          this.actualizarJson();
 
         },
 
@@ -368,6 +373,40 @@ this.torneoSeleccionado = this.torneos[this.torneos.length - 1];
       palabra.charAt(0).toUpperCase() + palabra.slice(1)
     )
     .join(' ');
+
+}
+
+actualizarJson() {
+
+  this.jsonJugadores = JSON.stringify(
+    this.jugadores,
+    null,
+    2
+  );
+
+}
+
+aplicarCambiosJson() {
+
+  try {
+
+    const jugadoresEditados = JSON.parse(
+      this.jsonJugadores
+    );
+
+    this.jugadores = jugadoresEditados;
+
+    this.dividirJugadores();
+
+    alert('JSON actualizado correctamente');
+
+  } catch (error) {
+
+    alert('El JSON tiene errores');
+
+    console.error(error);
+
+  }
 
 }
 

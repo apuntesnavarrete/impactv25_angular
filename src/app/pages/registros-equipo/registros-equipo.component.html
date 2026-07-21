@@ -3,6 +3,25 @@
     <option value="reverso">Reverso</option>
 </select>
 
+<div
+    class="editor-json"
+    *ngIf="mostrarEditorJson">
+
+    <h3>Editor JSON</h3>
+
+    <textarea
+        [(ngModel)]="jsonJugadores">
+    </textarea>
+
+    <button
+        (click)="aplicarCambiosJson()">
+
+        Aplicar cambios
+
+    </button>
+
+</div>
+
 <div class="herramientas-registros">
 
     <div class="selectores">
@@ -55,6 +74,16 @@
         Descargar PDF
 
     </button>
+
+    <button
+    class="btn-json"
+    (click)="mostrarEditorJson = !mostrarEditorJson">
+
+    {{ mostrarEditorJson
+        ? 'Ocultar JSON'
+        : 'Editar JSON' }}
+
+</button>
 
 </div>
 
