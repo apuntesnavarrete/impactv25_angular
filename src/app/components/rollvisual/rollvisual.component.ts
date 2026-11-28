@@ -7,6 +7,7 @@ import { forkJoin } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { EquiposApiService } from '../../service/peticiones/teams/teams.service';
 import { GeminiService } from '../../service/gemini/gemini.service';
+import { ActivatedRoute } from '@angular/router';
 // Importamos el servicio de Gemini
 
 @Component({
@@ -26,7 +27,7 @@ export class RollvisualComponent implements OnInit {
 
   // Guardará el JSON estructurado completo que regrese Gemini
   rolCompletoGemini: any = null;
-
+liga: string = '';
 
   cargandoGemini: boolean = false;
 
@@ -52,13 +53,14 @@ export class RollvisualComponent implements OnInit {
   // Inyectamos el GeminiService en el constructor
   constructor(
     private equiposService: EquiposApiService,
-    private geminiService: GeminiService
+    private geminiService: GeminiService,
+      private route: ActivatedRoute
   ) {}
 
 ngOnInit(): void {
 
  this.establecerFechaDeHoy();
-
+  this.liga = this.route.snapshot.url[0]?.path?.toUpperCase() || '';
     this.obtenerEImprimirEquipos();
     // Cargar el rol guardado en localStorage si existe
     this.cargarRolDesdeStorage();
@@ -144,8 +146,7 @@ ngOnInit(): void {
     const formato: { [key: string]: string } = {
       'LUNES': 'Lunes',
       'MARTES': 'Martes',
-      'MIÉRCOLES': 'Miercoles',
-      'JUEVES': 'Jueves',
+      'MIÉRCOLES': 'Miércoles', // Corregido: con tilde para coincidir con el JSON      'JUEVES': 'Jueves',
       'VIERNES': 'Viernes',
       'SÁBADO': 'Sabado',
       'DOMINGO': 'Domingo'
@@ -176,7 +177,19 @@ actualizarPartidos() {
   }
 
   obtenerEImprimirEquipos() {
-    const ids = ['60', '59', '54', '55'];
+   let ids: string[] = [];
+
+  if (this.liga === 'AGUIGOL') {
+    ids = ['60', '59', '54', '55'];
+  }
+
+  if (this.liga === 'ED') {
+    ids = ['66', '58', '67'];
+  }
+
+
+    console.log(ids)
+   //crear 2 localstorage para el json generado
     const peticiones = ids.map(id => this.equiposService.getTeamsByTournaments(id));
 
     forkJoin(peticiones).pipe(
@@ -220,7 +233,7 @@ transformarFecha(fecha: string): string {
   const fechaObj = new Date(Number(año), Number(mes) - 1, Number(dia));
   
   // Obtenemos el nombre del mes en español
-  const mesEspanal = fechaObj.toLocaleDateString('es-MX', { month: 'long' });
+  const mesEspanal = fechaObj.toLocaleDateString('es-MX', { month: 'short' });
   
   // Armamos el formato exacto: "26 DE JUNIO DEL 2026"
   return `${dia} DE ${mesEspanal} DEL ${año}`.toUpperCase();

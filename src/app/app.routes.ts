@@ -87,6 +87,10 @@ export const routes: Routes = [
 
   { path: ':liga', component: MenuLigaComponent },
     { path: 'AGUIGOL/roll', component: RollvisualComponent },
+    {
+  path: 'ED/roll',
+  component: RollvisualComponent
+},
      { path: 'AGUIGOL/registros', component: RegistrosAguigolComponent },
           { path: ':liga/registroImprimir', component: RegistrosEquipoComponent },
 

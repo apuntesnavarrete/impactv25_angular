@@ -40,8 +40,8 @@
           <h3>{{ partido.local }} </h3>
           
           <div class="contenedor-cards">
-            <div *ngFor="let jugador of obtener16Jugadores(partido.jugadoresLocal)" class="card-jugador">
-              <div class="card-top-row">
+<div *ngFor="let jugador of partido.jugadoresLocal"
+     class="card-jugador">              <div class="card-top-row">
                 <div class="recuadro-asistencia"></div>
                 <span class="card-id">ID: {{ jugador.id || '___' }}</span>
               </div>
@@ -59,8 +59,8 @@
           <h3>{{ partido.visitante }} </h3>
           
           <div class="contenedor-cards">
-            <div *ngFor="let jugador of obtener16Jugadores(partido.jugadoresVisitante)" class="card-jugador">
-              <div class="card-top-row">
+<div *ngFor="let jugador of partido.jugadoresVisitante"
+     class="card-jugador">              <div class="card-top-row">
                 <div class="recuadro-asistencia"></div>
                 <span class="card-id">ID: {{ jugador.id || '___' }}</span>
               </div>

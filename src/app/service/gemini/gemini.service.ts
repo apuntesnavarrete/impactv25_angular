@@ -160,7 +160,7 @@ return {
       1. ANALIZAR ESTRUCTURA VIRTUAL: Identifica los días (Lunes, Martes, Miércoles, Jueves, Viernes, etc.), las canchas (Cancha 1, Cancha 2) y los horarios de cada partido.
       2. MAPEO DE EQUIPOS: Busca los nombres manuscritos en la lista oficial. Reemplázalos por el "nombreEquipo" exacto, añade su "logo" y OBLIGATORIAMENTE incluye su "id_equipo".
       3. TRADUCCIÓN DE CATEGORÍAS: Convierte la categoría leída de la imagen al formato simplificado del cliente:
-         - "sub 16", "sub 19", "libre" o "mixto".
+         - "sub 16", "sub 19", "libre" , "mixto", "femenil".
 
       ESTRUCTURA DEL JSON REQUERIDA (INCLUYENDO IDs):
       Devuelve ESTRICTAMENTE un objeto JSON con la subdivisión por Día -> Cancha. No incluyas texto explicativo ni formato markdown (\`\`\`json):

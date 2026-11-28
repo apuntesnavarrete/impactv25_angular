@@ -174,17 +174,6 @@ consultarEnfrentamientosYRosters() {
 }
 
 
-  obtener16Jugadores(jugadoresExistentes: Jugador[]): any[] {
-    const totalCards = 16;
-    const resultado = jugadoresExistentes ? [...jugadoresExistentes] : [];
-    
-    while (resultado.length < totalCards) {
-      resultado.push({ id: '', dorsal: '', nombre: ''});
-    }
-    
-    return resultado;
-  }
-
   async descargarJornadaCompleta() {
     const elementoHtml = this.jornadaElement.nativeElement;
     const opciones = {
