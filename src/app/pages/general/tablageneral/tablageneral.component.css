@@ -1,0 +1,30 @@
+.tabla-simple-wrapper {
+  display: inline-block;
+  padding: 8px;
+  background: #ffffff;
+}
+
+.tabla-simple {
+  border-collapse: collapse;
+  color: #000;
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+}
+
+.tabla-simple th,
+.tabla-simple td {
+  border: 1px solid #999;
+  padding: 3px 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.tabla-simple th {
+  background: #000000;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.tabla-simple td:nth-child(3) {
+  text-align: left;
+}

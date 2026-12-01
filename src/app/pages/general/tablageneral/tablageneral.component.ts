@@ -7,6 +7,20 @@ import { ActivatedRoute } from '@angular/router';
 import { TournamentsApiService } from '../../../service/peticiones/torneos/torneos.service';
 import { MenuCategoriaComponent } from "../../../menu/menu-categoria/menu-categoria.component";
 import { EquiposApiService } from '../../../service/peticiones/teams/teams.service';
+import html2canvas from 'html2canvas';
+
+interface ClasificacionRow {
+  equipoId: number | string;
+  equipo: string;
+  puntos: number;
+  goles: number;
+  golesRecibidos: number;
+  partidosJugados: number;
+  partidosGanados: number;
+  partidosPerdidos: number;
+  partidosGanadosDesempate: number;
+  partidosPerdidosDesempate: number;
+}
 
 @Component({
   selector: 'app-tablageneral',
@@ -16,9 +30,10 @@ import { EquiposApiService } from '../../../service/peticiones/teams/teams.servi
   styleUrls: ['./tablageneral.component.css']
 })
 export class TablageneralComponent implements OnInit {
-  clasificacion: any[] = [];
+  clasificacion: ClasificacionRow[] = [];
   idTorneo: number | null = null;
   mostrarJson: boolean = false; // 👈 nueva variable
+  mostrarTablaSimple: boolean = false;
   liga?: string;
   categoria?: string;
   nombreArchivo: string = 'tabla-general';
@@ -32,6 +47,39 @@ export class TablageneralComponent implements OnInit {
 
  toggleJson(): void {
     this.mostrarJson = !this.mostrarJson;
+  }
+
+  toggleTablaSimple(): void {
+    this.mostrarTablaSimple = !this.mostrarTablaSimple;
+  }
+
+  getDFG(equipo: ClasificacionRow): number {
+    return (equipo.goles ?? 0) - (equipo.golesRecibidos ?? 0);
+  }
+
+  descargarTablaSimpleJpg(): void {
+    const element = document.getElementById('tabla-simple');
+    if (!element) return;
+
+    html2canvas(element, { scale: 2, backgroundColor: '#ffffff', useCORS: true })
+      .then(canvas => {
+        const link = document.createElement('a');
+        link.download = `${this.nombreArchivo}-simple.jpg`;
+        link.href = canvas.toDataURL('image/jpeg', 0.95);
+        link.click();
+      })
+      .catch(err => console.error('Error al generar el JPG:', err));
+  }
+
+  descargarJson(): void {
+    const data = JSON.stringify(this.clasificacion, null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = `${this.nombreArchivo}.json`;
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 100);
   }
 
 
@@ -71,23 +119,30 @@ export class TablageneralComponent implements OnInit {
   }
 
   private obtenerClasificacionFiltrada(idTorneo: number): void {
-    this.tablaService.getTablaGeneralById(idTorneo).subscribe((data: any) => {
-      console.log(data)
-      this.equiposService.getTeamsByTournaments(String(idTorneo)).subscribe({
-        next: (equipos: any) => {
-          console.log(equipos)
-          const idsEquiposTorneo = equipos.map((e: any) => e.teams.id);
-          console.log(idsEquiposTorneo)
-         this.clasificacion = data.filter((item: any) =>
-  idsEquiposTorneo.includes(item.equipoId) // 👈 compara número con número
-);
-          console.log(this.clasificacion)
-        },
-        error: (err) => {
-          console.warn('No se pudieron obtener los equipos del torneo:', err);
-          this.clasificacion = data;
-        }
-      });
+    this.tablaService.getTablaGeneralById(idTorneo).subscribe({
+      next: (data: any) => {
+        const filas = data as ClasificacionRow[];
+        this.equiposService.getTeamsByTournaments(String(idTorneo)).subscribe({
+          next: (equipos: any) => {
+            const idsEquiposTorneo = equipos
+              .map((e: any) => e.teams?.id)
+              .filter((id: any) => id !== undefined && id !== null)
+              .map(Number);
+
+            this.clasificacion = filas.filter((item: ClasificacionRow) =>
+              idsEquiposTorneo.includes(Number(item.equipoId)) // 👈 compara número con número
+            );
+          },
+          error: (err) => {
+            console.warn('No se pudieron obtener los equipos del torneo:', err);
+            this.clasificacion = filas;
+          }
+        });
+      },
+      error: (err) => {
+        console.error('Error al obtener la tabla general:', err);
+        this.clasificacion = [];
+      }
     });
   }
 }

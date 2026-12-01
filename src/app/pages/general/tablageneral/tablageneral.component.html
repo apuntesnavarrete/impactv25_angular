@@ -16,9 +16,56 @@
   ></app-tabla-general-layer>
 </div>
 
+<button (click)="toggleTablaSimple()">
+  {{ mostrarTablaSimple ? 'Ocultar tabla simple' : 'Mostrar tabla simple' }}
+</button>
+
+<div *ngIf="mostrarTablaSimple">
+  <button (click)="descargarTablaSimpleJpg()" [disabled]="clasificacion.length === 0">Descargar JPG</button>
+
+  <div id="tabla-simple" class="tabla-simple-wrapper">
+    <table class="tabla-simple">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>idequipo</th>
+          <th>equipo</th>
+          <th>puntos</th>
+          <th>gf</th>
+          <th>gc</th>
+          <th>df</th>
+          <th>pj</th>
+          <th>pg</th>
+          <th>pp</th>
+          <th>pgd</th>
+          <th>ppd</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let equipo of clasificacion; index as i">
+          <td>{{ i + 1 }}</td>
+          <td>{{ equipo.equipoId }}</td>
+          <td>{{ equipo.equipo }}</td>
+          <td>{{ equipo.puntos }}</td>
+          <td>{{ equipo.goles }}</td>
+          <td>{{ equipo.golesRecibidos }}</td>
+          <td>{{ getDFG(equipo) }}</td>
+          <td>{{ equipo.partidosJugados }}</td>
+          <td>{{ equipo.partidosGanados }}</td>
+          <td>{{ equipo.partidosPerdidos }}</td>
+          <td>{{ equipo.partidosGanadosDesempate }}</td>
+          <td>{{ equipo.partidosPerdidosDesempate }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
 <button (click)="toggleJson()">
   {{ mostrarJson ? 'Ocultar JSON' : 'Mostrar JSON' }}
 </button>
+
+<button *ngIf="mostrarJson" (click)="descargarJson()" [disabled]="clasificacion.length === 0">Descargar JSON</button>
 
 <div *ngIf="mostrarJson">
   <pre>{{ clasificacion | json }}</pre>

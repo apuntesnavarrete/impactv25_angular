@@ -1,5 +1,7 @@
 # Impactv25 Angular — Agent Guide
 
+> **Deep-dive bilingual guide:** see [`docs/GUIA_IA.md`](docs/GUIA_IA.md) for the full architecture, route model, API endpoint table, domain glossary, recipes, tech debt, and a file-by-file index. Read it before large changes.
+
 ## Stack
 
 - **Angular 19.2 standalone** — no `NgModule`. App bootstrapped via `bootstrapApplication` in `src/main.ts`.
@@ -10,7 +12,7 @@
 
 ## Architecture
 
-- **Standalone components** — every component has `standalone: true`.
+- **Standalone components** — Angular 19 defaults to `true`; some files declare it explicitly, others omit it. See `docs/GUIA_IA.md`.
 - **Services** use `providedIn: 'root'` with constructor DI (not `inject()`).
 - **Auth**: JWT token stored in `localStorage('token')`. Guard decodes JWT locally to check expiry. No refresh token flow.
 - **ThrottleInterceptor** (`src/app/throttle.interceptor.ts`): blocks duplicate POST requests within 3s (prevents double-clicks). Registered via `HTTP_INTERCEPTORS` DI token in `main.ts`.
