@@ -1,11 +1,43 @@
-<!-- menu-main.component.html -->
-<div>
+<section class="menu-main" aria-label="Ligas">
   <div class="card">
-    <h1>Ligas</h1>
-    <ul>
-      <li><a routerLink="/ED">ED</a></li>
-      <li><a routerLink="/PRO">Pro</a></li>
-    </ul>
+    <header class="card-header">
+      <p class="eyebrow">Impactv25</p>
+      <h1>Ligas</h1>
+      <p class="subtitle">Selecciona una liga para ver sus categorías.</p>
+    </header>
+
+    @if (loading) {
+      <p class="state">Cargando ligas...</p>
+    } @else if (error) {
+      <p class="state state-error">{{ error }}</p>
+    } @else if (leagues.length === 0) {
+      <p class="state">No hay ligas disponibles.</p>
+    } @else {
+      <ul class="leagues-grid">
+        @for (league of leagues; track league.id) {
+          <li>
+            <a class="league-card" [routerLink]="['/', league.Alias]">
+              <div class="league-logo">
+                @if (league.logo) {
+                  <img
+                    [src]="imageBasePath + '/' + league.logo"
+                    [alt]="'Logo ' + league.Alias"
+                    loading="lazy"
+                    (error)="onLogoError($event)"
+                  />
+                }
+                <span class="logo-initials">{{ getInitials(league.Alias) }}</span>
+              </div>
+              <div class="league-info">
+                <span class="league-alias">{{ league.Alias }}</span>
+                <span class="league-name">{{ league.name }}</span>
+              </div>
+              <span class="league-arrow" aria-hidden="true">→</span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
   </div>
-</div>
+</section>
 
