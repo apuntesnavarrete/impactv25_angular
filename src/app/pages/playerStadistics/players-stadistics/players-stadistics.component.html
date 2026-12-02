@@ -16,6 +16,21 @@
       <span>Tokens Totales Utilizados:</span>
       <span class="badge-total">{{ tokensTotales }}</span>
     </div>
+    <ng-container *ngIf="metricasCedula">
+      <hr class="token-divider">
+      <div class="token-item">
+        <span>Enviado (prompt):</span>
+        <strong>{{ metricasCedula.charsEnviados }} chars (~{{ metricasCedula.bytesEnviados }} bytes)</strong>
+      </div>
+      <div class="token-item">
+        <span>Recibido (respuesta):</span>
+        <strong>{{ metricasCedula.charsRecibidos }} chars (~{{ metricasCedula.bytesRecibidos }} bytes)</strong>
+      </div>
+      <div class="token-item">
+        <span>Imagen enviada:</span>
+        <strong>{{ metricasCedula.charsImagen }} chars (~{{ metricasCedula.bytesImagen }} bytes)</strong>
+      </div>
+    </ng-container>
   </div>
 </div>
 

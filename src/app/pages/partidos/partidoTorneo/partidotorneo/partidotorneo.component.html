@@ -2,6 +2,8 @@
   <p>Prompt: {{ tokensNarrativa.promptTokenCount }}</p>
   <p>Respuesta: {{ tokensNarrativa.candidatesTokenCount }}</p>
   <p>Total: {{ tokensNarrativa.totalTokenCount }}</p>
+  <p *ngIf="metricasNarrativa">Enviado: {{ metricasNarrativa.charsEnviados }} chars (~{{ metricasNarrativa.bytesEnviados }} bytes)</p>
+  <p *ngIf="metricasNarrativa">Recibido: {{ metricasNarrativa.charsRecibidos }} chars (~{{ metricasNarrativa.bytesRecibidos }} bytes)</p>
 </div>
 
 <div *ngIf="iaCargandoNarrativa || narrativaResultado" style="background: #f8fafc; border: 2px solid #3b82f6; padding: 20px; border-radius: 8px; margin-bottom: 25px; font-family: sans-serif;">
@@ -70,6 +72,9 @@
 
 <button (click)="generarNarrativaConIA(partido)" [disabled]="iaCargandoNarrativa" class="btn agregar" style="background: #8b5cf6; margin-left: 5px;">
           ✨ Narrativa
+        </button>
+        <button (click)="generarNarrativaConIA(partido, true)" [disabled]="iaCargandoNarrativa" class="btn" style="background: #64748b; margin-left: 5px;">
+          🔄 Regenerar
         </button>
 </td>
     </tr>

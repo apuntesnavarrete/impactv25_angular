@@ -22,14 +22,46 @@ export class GeminiService {
     });
   }
 
+  // Mide el tamaño real de lo que se envía/recibe (para poder reducirlo más adelante)
+  private construirMetricas(textoEnviado: string, textoRecibido: string, extra: any = {}) {
+    const enc = new TextEncoder();
+    return {
+      charsEnviados: textoEnviado.length,
+      bytesEnviados: enc.encode(textoEnviado).length,
+      charsRecibidos: textoRecibido.length,
+      bytesRecibidos: enc.encode(textoRecibido).length,
+      ...extra
+    };
+  }
+
+  private logMetricas(etiqueta: string, metricas: any, usageMetadata: any): void {
+    const imagen = metricas.charsImagen != null
+      ? ` | imagen=${metricas.charsImagen} chars (~${metricas.bytesImagen} bytes)`
+      : '';
+    console.log(
+      `[Gemini:${etiqueta}] enviado=${metricas.charsEnviados} chars (~${metricas.bytesEnviados} bytes)${imagen} | ` +
+      `recibido=${metricas.charsRecibidos} chars (~${metricas.bytesRecibidos} bytes) | ` +
+      `tokens prompt/salida/total=${usageMetadata?.promptTokenCount ?? '?'}/${usageMetadata?.candidatesTokenCount ?? '?'}/${usageMetadata?.totalTokenCount ?? '?'}`
+    );
+  }
+
 async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<any> {
   const model = this.ai.getGenerativeModel({ model: "gemini-2.5-flash" });
   const imagenData = await this.fileToGenerativePart(imagenFile);
 
+  // Payload compacto: arrays [id, dorsal, nombre] para no repetir claves por jugador
+  const rosterCompacto = {
+    local: baseDatosOficial.nombreLocal,
+    visitante: baseDatosOficial.nombreVisitante,
+    rosterLocal: (baseDatosOficial.rosterLocal || []).map((j: any) => [j.id, j.dorsal ?? null, j.nombre]),
+    rosterVisitante: (baseDatosOficial.rosterVisitante || []).map((j: any) => [j.id, j.dorsal ?? null, j.nombre])
+  };
+
   const prompt = `
     Eres un sistema automatizado experto para el control de ligas de fútbol. 
-    Analiza la imagen de la cédula del partido y compárala con este JSON de la Base de Datos Oficial para identificar a los jugadores:
-    ${JSON.stringify(baseDatosOficial)}
+    Analiza la imagen de la cédula del partido y compárala con esta Base de Datos Oficial para identificar a los jugadores.
+    Cada jugador del roster viene como [id, dorsal, nombre]:
+    ${JSON.stringify(rosterCompacto)}
 
     REGLA CRÍTICA DE DISEÑO DE CÉDULA:
     Identifica visualmente cuál de los dos formatos de cédula se está usando en la imagen y aplica sus reglas:
@@ -63,18 +95,26 @@ async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<
   `;
 
   const result = await model.generateContent([prompt, imagenData]);
-  
+
   // 1. Limpiar y parsear el JSON de la IA
-  const jsonLimpio = result.response.text().replace(/```json|```/g, '').trim();
+  const textoRespuesta = result.response.text();
+  const jsonLimpio = textoRespuesta.replace(/```json|```/g, '').trim();
   const datosEstructurados = JSON.parse(jsonLimpio);
 
-  // 2. Extraer los metadatos de los tokens de la respuesta original
+  // 2. Extraer metadatos de tokens y de tamaño
   const metadatosTokens = result.response.usageMetadata;
-console.log(baseDatosOficial)
+  const imagenChars = imagenData?.inlineData?.data?.length ?? 0;
+  const metricas = this.construirMetricas(prompt, textoRespuesta, {
+    charsImagen: imagenChars,
+    bytesImagen: Math.round(imagenChars * 3 / 4)
+  });
+  this.logMetricas('cedula', metricas, metadatosTokens);
+
   // 3. Juntar todo en un solo objeto para el componente
   return {
     ...datosEstructurados,
-    usageMetadata: metadatosTokens
+    usageMetadata: metadatosTokens,
+    metricas
   };
 }
 
@@ -94,38 +134,37 @@ console.log(baseDatosOficial)
 
       Usa un lenguaje sencillo, claro y estructura el texto para que sea muy fácil de leer rápido (scannability).
 
-      Te proporcionaré tres fuentes de datos en formato JSON:
-      1. DATOS DEL PARTIDO ACTUAL:
-      ${JSON.stringify(partidoActual, null, 2)}
+      Te proporcionaré tres fuentes de datos en formato JSON (ya vienen reducidas a lo esencial):
+      1. DATOS DEL PARTIDO ACTUAL (incluye "anotadores" con nombre, goles y equipo):
+      ${JSON.stringify(partidoActual)}
 
-      2. HISTORIAL DE PARTIDOS ANTERIORES DE AMBOS EQUIPOS:
-      ${JSON.stringify(historialEquipos, null, 2)}
+      2. HISTORIAL RECIENTE DE AMBOS EQUIPOS (cada entrada tiene rival, goles a favor y en contra):
+      ${JSON.stringify(historialEquipos)}
 
-      3. JSON DE LA TABLA GENERAL ACTUAL:
-      ${JSON.stringify(tablaGeneral, null, 2)}
+      3. POSICIÓN EN LA TABLA GENERAL (solo la zona de cada equipo: posición, equipo y puntos):
+      ${JSON.stringify(tablaGeneral)}
 
-      REGLAS DE ESTRUCTURA AND CONTENIDO (SÍGUELAS ESTRICTAMENTE):
+      REGLAS DE ESTRUCTURA Y CONTENIDO (SÍGUELAS ESTRICTAMENTE):
 
       1. ENCABEZADO PERSONALIZADO Y ANOTADORES:
-         - TÍTULO UNICO: No uses un título genérico. Analiza las rachas de los equipos con este resultado y crea un encabezado llamativo con emojis basado en lo que pasó (Ejemplos: "⚡ ¡EL LÍDER SIGUE IMPARABLE EN LA CANCHA!", "🔥 ¡CORTAN LA RACHA NEGATIVA CON UN TRIUNFO VALIOSO!", "🤝 DUELO MUY PAREJO QUE TERMINA EN EMPATE").
+         - TÍTULO ÚNICO: No uses un título genérico. Analiza las rachas de los equipos con este resultado y crea un encabezado llamativo con emojis basado en lo que pasó (Ejemplos: "⚡ ¡EL LÍDER SIGUE IMPARABLE EN LA CANCHA!", "🔥 ¡CORTAN LA RACHA NEGATIVA CON UN TRIUNFO VALIOSO!", "🤝 DUELO MUY PAREJO QUE TERMINA EN EMPATE").
          - Ve directo al grano: No repitas la fecha, jornada, categoría ni el marcador en el texto principal de forma aburrida. 
-         - Primer párrafo: menciona de forma directa y resumida quiénes fueron los ANOTADORES del encuentro si vienen en los datos.
+         - Primer párrafo: menciona de forma directa y resumida quiénes fueron los ANOTADORES del encuentro usando el arreglo "anotadores".
          - Nota de juego: No utilices los términos "local" o "visitante", ya que todos los equipos juegan en la misma sede/estadio. Refiérete a ellos simplemente por su nombre o como "ambos conjuntos".
 
       2. SECCIÓN DE ANÁLISIS (Usa la línea divisoria ---):
          - Usa el título exactamente así: 📉 ANÁLISIS DE RACHAS Y MOMENTO DE LOS EQUIPOS
-         - Para el Primer Equipo: Di en qué lugar de la tabla se encuentra o cuántos puntos tiene usando el JSON de la tabla. Analiza su racha sumando este último resultado con su historial (ej. "con este resultado hilan X partidos sin ganar/perder", o "cortan una racha de...").
+         - Para el Primer Equipo: Di en qué lugar de la tabla se encuentra o cuántos puntos tiene usando la tabla. Analiza su racha sumando este último resultado con su historial (ej. "con este resultado hilan X partidos sin ganar/perder", o "cortan una racha de...").
          - Para el Segundo Equipo: Haz el mismo análisis de posición, puntos y racha alcanzada con este juego.
 
       3. MINI TABLA DE POSICIONES AL MOMENTO (Usa la línea divisoria ---):
          - Usa el título exactamente así: 📊 ASÍ SE MUEVE LA TABLA GENERAL
-         - Crea una lista pequeña que muestre la zona de la tabla donde están los involucrados. 
-         - REGLA DE FILTRADO: Busca la posición actual de ambos equipos en el JSON de la Tabla General. Para cada uno de ellos, muestra al equipo que va un puesto ARRIBA, el puesto del EQUIPO PROTAGONISTA en negritas, y al equipo que va un puesto ABAJO. 
+         - Muestra la zona de la tabla donde están los involucrados usando los datos de "tablaGeneral".
          - Formato visual de la mini tabla (ejemplo):
            • 3° Equipo X — 15 pts
            • **4° [Nombre del Equipo A] — 13 pts** (Resaltado en negritas)
            • 5° Equipo Y — 12 pts
-           (Deja un espacio y haz lo mismo para el Equipo B si están en zonas muy separadas de la tabla).
+           (Haz lo mismo para el Equipo B si está en una zona separada de la tabla).
 
       4. CIERRE DEL REPORTE:
          - Incluye siempre estas dos viñetas finales de forma obligatoria al final:
@@ -134,12 +173,17 @@ console.log(baseDatosOficial)
       
       5. IDIOMA: Responde siempre en español. No agregues formatos de código como \`\`\` o textos extras fuera de la crónica deportiva.
     `;
-const result = await model.generateContent(prompt);
+    const result = await model.generateContent(prompt);
+    const textoRespuesta = result.response.text();
+    const metadatosTokens = result.response.usageMetadata;
+    const metricas = this.construirMetricas(prompt, textoRespuesta);
+    this.logMetricas('narrativa', metricas, metadatosTokens);
 
-return {
-  narrativa: result.response.text(),
-  usageMetadata: result.response.usageMetadata
-};
+    return {
+      narrativa: textoRespuesta,
+      usageMetadata: metadatosTokens,
+      metricas
+    };
   }
 
   // ==========================================
@@ -149,16 +193,19 @@ return {
     const model = this.ai.getGenerativeModel({ model: "gemini-2.5-flash" });
     const imagenData = await this.fileToGenerativePart(imagenFile);
 
+  // Payload compacto: [id_equipo, nombreEquipo, categoria]. El logo se resuelve en el cliente.
+  const catalogoCompacto = (listaEquiposLogos || []).map((e: any) => [e.id_equipo, e.nombreEquipo, e.categoria]);
+
   const prompt = `
       Eres un asistente experto en digitalización de datos para ligas de fútbol. 
       Tu tarea es leer una imagen manuscrita con el rol de juegos de la semana (dividido por días, canchas y horarios) y generar un JSON limpio y estructurado.
 
-      Para garantizar la precisión de los datos, DEBES mapear y validar cada equipo que encuentres en la imagen usando la siguiente lista de referencia oficial (la cual contiene nombre, logo e id_equipo):
-      ${JSON.stringify(listaEquiposLogos)}
+      Para garantizar la precisión de los datos, DEBES mapear y validar cada equipo que encuentres en la imagen usando la siguiente lista de referencia oficial. Cada equipo viene como [id_equipo, nombreEquipo, categoria]:
+      ${JSON.stringify(catalogoCompacto)}
 
       REGLAS DE PROCESAMIENTO Y MAPEADO:
       1. ANALIZAR ESTRUCTURA VIRTUAL: Identifica los días (Lunes, Martes, Miércoles, Jueves, Viernes, etc.), las canchas (Cancha 1, Cancha 2) y los horarios de cada partido.
-      2. MAPEO DE EQUIPOS: Busca los nombres manuscritos en la lista oficial. Reemplázalos por el "nombreEquipo" exacto, añade su "logo" y OBLIGATORIAMENTE incluye su "id_equipo".
+      2. MAPEO DE EQUIPOS: Busca los nombres manuscritos en la lista oficial. Reemplázalos por el nombre exacto y OBLIGATORIAMENTE incluye su "id_equipo".
       3. TRADUCCIÓN DE CATEGORÍAS: Convierte la categoría leída de la imagen al formato simplificado del cliente:
          - "sub 16", "sub 19", "libre" , "mixto", "femenil".
 
@@ -170,13 +217,11 @@ return {
           "Cancha 1": [
             {
               "categoria": "sub 16",
-              "categoria_id: "id de la categoria"
+              "categoria_id": "id de la categoria",
               "local": "NombreExacto",
               "localId": "id_del_equipo_aqui",
-              "localLogo": "archivo_logo.png",
               "visitante": "NombreExacto",
               "visitanteId": "id_del_equipo_aqui",
-              "visitanteLogo": "archivo_logo.png",
               "horario": "7:20pm"
             }
           ],
@@ -188,7 +233,15 @@ return {
     `;
 
     const result = await model.generateContent([prompt, imagenData]);
-    const jsonLimpio = result.response.text().replace(/```json|```/g, '').trim();
+    const textoRespuesta = result.response.text();
+    const jsonLimpio = textoRespuesta.replace(/```json|```/g, '').trim();
+
+    const metricas = this.construirMetricas(prompt, textoRespuesta);
+    if (imagenData?.inlineData?.data) {
+      metricas.charsImagen = imagenData.inlineData.data.length;
+      metricas.bytesImagen = Math.round(metricas.charsImagen * 3 / 4);
+    }
+    this.logMetricas('rol', metricas, result.response.usageMetadata);
 
     return JSON.parse(jsonLimpio);
   }

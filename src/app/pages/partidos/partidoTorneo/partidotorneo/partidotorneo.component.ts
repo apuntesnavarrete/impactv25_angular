@@ -35,6 +35,7 @@ equipoDos: string = '';
 outputTokens = 0;
 totalTokens = 0;
 tokensNarrativa: any = null;
+metricasNarrativa: any = null;
 
 constructor(
     private route: ActivatedRoute,
@@ -148,7 +149,7 @@ partidosFiltrados(): any[] {
 
 
 // 3. NUEVA FUNCIÓN PARA GENERAR NARRATIVA CON IA
-generarNarrativaConIA(partido: any): void {
+generarNarrativaConIA(partido: any, forzar: boolean = false): void {
     if (!this.idTorneo) {
       alert('No hay un ID de torneo válido disponible.');
       return;
@@ -160,46 +161,96 @@ generarNarrativaConIA(partido: any): void {
     // 1. Pedimos la tabla general
     this.tablaGeneralService.getTablaGeneralById(this.idTorneo).subscribe({
       next: (tablaGeneral: any) => {
-        
+
         // 2. Pedimos las estadísticas de los jugadores de este partido (asistencias y goles reales)
         this.playerStatsService.getPlayerStatsByMatchId(partido.id).subscribe({
           next: async (estadisticasJugadores: any) => {
             try {
               const nombreLiga = this.liga || 'Liga de Fútbol';
-              
-              // Estructuramos el partido actual incluyendo las estadísticas individuales
+
+              // Reducimos a lo mínimo que necesita la crónica
+              const anotadores = this.construirAnotadores(estadisticasJugadores);
+              const firma = this.firmaNarrativa(partido, anotadores);
+              const cacheKey = `narrativa_partido_${partido.id}`;
+
+              // 3. Intentar reutilizar la narrativa cacheada
+              if (!forzar) {
+                const guardada = localStorage.getItem(cacheKey);
+                if (guardada) {
+                  try {
+                    const cache = JSON.parse(guardada);
+                    if (cache.firma === firma && cache.narrativa) {
+                      this.narrativaResultado = cache.narrativa;
+                      this.tokensNarrativa = cache.usageMetadata || null;
+                      this.metricasNarrativa = cache.metricas || null;
+                      console.log(`[narrativa] reutilizada de caché para el partido ${partido.id}`);
+                      this.iaCargandoNarrativa = false;
+                      return;
+                    }
+                  } catch {
+                    // caché corrupta: se regenera
+                  }
+                }
+              }
+
+              // Estructuramos el partido actual incluyendo SOLO los anotadores
               const partidoActual = {
                 jornada: partido.matchday,
                 fecha: partido.date,
                 local: partido.teamHome.name,
                 visitante: partido.teamAway.name,
-                golesTotalLocal: partido.localgoals,
-                golesTotalVisitante: partido.visitangoals,
-                // Aquí viajan los jugadores que asistieron y anotaron goles
-                detallesJugadoresYAnotadores: estadisticasJugadores 
+                golesLocal: partido.localgoals,
+                golesVisitante: partido.visitangoals,
+                anotadores: anotadores
               };
 
-              const historial = this.obtenerHistorialEquipos(partido);
+              const historialCompleto = this.obtenerHistorialEquipos(partido);
+              const historial = {
+                local: this.compactarHistorial(historialCompleto.historialEquipoLocal, partido.teamHome.name),
+                visitante: this.compactarHistorial(historialCompleto.historialEquipoVisitante, partido.teamAway.name)
+              };
 
-              // 3. Llamamos a Gemini pasándole TODO, incluyendo los anotadores reales
-const respuesta = await this.geminiService.generarNarrativaPartido(
-  nombreLiga,
-  partidoActual,
-  historial,
-  tablaGeneral
-);
+              const tabla = {
+                local: this.construirTablaCompacta(tablaGeneral, partido.teamHome.id, partido.teamHome.name),
+                visitante: this.construirTablaCompacta(tablaGeneral, partido.teamAway.id, partido.teamAway.name)
+              };
 
-this.narrativaResultado = respuesta.narrativa;
-this.tokensNarrativa = respuesta.usageMetadata;
+              console.log(
+                '[payload narrativa]',
+                `anotadores=${JSON.stringify(anotadores).length} chars`,
+                `historial=${JSON.stringify(historial).length} chars`,
+                `tabla=${JSON.stringify(tabla).length} chars`
+              );
 
-const input = respuesta.usageMetadata.promptTokenCount;
-const output = respuesta.usageMetadata.candidatesTokenCount;
+              // 4. Llamamos a Gemini con el payload ya reducido
+              const respuesta = await this.geminiService.generarNarrativaPartido(
+                nombreLiga,
+                partidoActual,
+                historial,
+                tabla
+              );
 
-console.log(`Entrada: ${input}`);
-console.log(`Salida: ${output}`);
-console.log(`Total: ${input + output}`);
+              this.narrativaResultado = respuesta.narrativa;
+              this.tokensNarrativa = respuesta.usageMetadata;
+              this.metricasNarrativa = respuesta.metricas || null;
 
-console.log(this.tokensNarrativa);
+              // TODO: además de cachear en localStorage, persistir esta narrativa en el backend
+              // (por ejemplo POST /narrativas por partido) para no depender del navegador.
+              localStorage.setItem(cacheKey, JSON.stringify({
+                firma,
+                narrativa: respuesta.narrativa,
+                usageMetadata: respuesta.usageMetadata,
+                metricas: respuesta.metricas,
+                fecha: new Date().toISOString()
+              }));
+
+              const input = respuesta.usageMetadata.promptTokenCount;
+              const output = respuesta.usageMetadata.candidatesTokenCount;
+
+              console.log(`Entrada: ${input}`);
+              console.log(`Salida: ${output}`);
+              console.log(`Total: ${input + output}`);
+              console.log(this.tokensNarrativa);
             } catch (error) {
               console.error('Error procesando la narrativa con Gemini:', error);
               alert('Ocurrió un error al generar la narrativa.');
@@ -221,6 +272,52 @@ console.log(this.tokensNarrativa);
         this.iaCargandoNarrativa = false;
       }
     });
+  }
+
+  // Solo los jugadores que anotaron, con campos mínimos
+  private construirAnotadores(estadisticas: any[]): any[] {
+    return (estadisticas || [])
+      .filter((s: any) => Number(s?.annotations ?? 0) > 0)
+      .map((s: any) => ({
+        nombre: s?.participants?.name ?? s?.participants?.nombre ?? 'Jugador',
+        goles: Number(s.annotations),
+        equipo: s?.teams?.name ?? ''
+      }));
+  }
+
+  // Últimos partidos, solo rival y marcador desde la perspectiva del equipo
+  private compactarHistorial(partidos: any[], nombreEquipo: string, limite: number = 6): any[] {
+    return (partidos || []).slice(0, limite).map((p: any) => {
+      const esLocal = p.local === nombreEquipo;
+      return {
+        rival: esLocal ? p.visitante : p.local,
+        favor: esLocal ? p.golesLocal : p.golesVisitante,
+        contra: esLocal ? p.golesVisitante : p.golesLocal
+      };
+    });
+  }
+
+  // Solo la zona de la tabla alrededor del equipo (1 arriba, equipo, 1 abajo)
+  private construirTablaCompacta(tablaGeneral: any[], equipoId: any, nombreEquipo: string, ventana: number = 1): any[] {
+    if (!Array.isArray(tablaGeneral) || tablaGeneral.length === 0) return [];
+
+    const idx = tablaGeneral.findIndex((row: any) =>
+      (equipoId != null && String(row.equipoId) === String(equipoId)) || row.equipo === nombreEquipo
+    );
+    if (idx < 0) return [];
+
+    const desde = Math.max(0, idx - ventana);
+    const hasta = Math.min(tablaGeneral.length - 1, idx + ventana);
+    const filas: any[] = [];
+    for (let i = desde; i <= hasta; i++) {
+      filas.push({ posicion: i + 1, equipo: tablaGeneral[i].equipo, puntos: tablaGeneral[i].puntos });
+    }
+    return filas;
+  }
+
+  // Firma simple para invalidar la caché si cambia el marcador o los anotadores
+  private firmaNarrativa(partido: any, anotadores: any[]): string {
+    return `${partido.id}|${partido.localgoals}-${partido.visitangoals}|${anotadores.length}`;
   }
 
   // Función útil para que copies toda la crónica generada al portapapeles con un clic

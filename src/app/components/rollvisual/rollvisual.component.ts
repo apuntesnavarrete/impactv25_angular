@@ -94,6 +94,8 @@ ngOnInit(): void {
       
       // Guardamos la respuesta estructurada de Gemini
       this.rolCompletoGemini = resultado;
+      // El catálogo ya no viaja con logos: los resolvemos por id/nombre en el cliente
+      this.rellenarLogos(resultado);
       this.jsonTexto = JSON.stringify(resultado, null, 2);
 
 // NUEVO: Guardamos el JSON completo en el almacenamiento local del navegador
@@ -124,6 +126,31 @@ ngOnInit(): void {
         console.error('Error al parsear el rol del localStorage', error);
       }
     }
+  }
+
+  // Resuelve los logos localmente usando el id/nombre que devolvió Gemini
+  private rellenarLogos(rol: any): void {
+    if (!rol || this.listaOficialEquipos.length === 0) return;
+
+    const logoPorId = new Map<string, string>();
+    const logoPorNombre = new Map<string, string>();
+    this.listaOficialEquipos.forEach((e: any) => {
+      if (e.id_equipo != null) logoPorId.set(String(e.id_equipo), e.logo);
+      if (e.nombreEquipo) logoPorNombre.set(e.nombreEquipo, e.logo);
+    });
+
+    const recorrer = (nodo: any) => {
+      if (Array.isArray(nodo)) {
+        nodo.forEach((p: any) => {
+          if (!p || typeof p !== 'object') return;
+          p.localLogo = logoPorId.get(String(p.localId)) || logoPorNombre.get(p.local) || p.localLogo || '';
+          p.visitanteLogo = logoPorId.get(String(p.visitanteId)) || logoPorNombre.get(p.visitante) || p.visitanteLogo || '';
+        });
+      } else if (nodo && typeof nodo === 'object') {
+        Object.values(nodo).forEach(recorrer);
+      }
+    };
+    recorrer(rol);
   }
 
   // Filtra los datos almacenados de Gemini según el día y campo seleccionados

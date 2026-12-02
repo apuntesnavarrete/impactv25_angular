@@ -34,6 +34,7 @@ manualJsonError: string = '';  // para mostrar errores
 tokensEntrada: number = 0;
 tokensSalida: number = 0;
 tokensTotales: number = 0;
+metricasCedula: any = null;
 
 // 2. Variables nuevas para el prototipo de IA
   imagenCedula: File | null = null;
@@ -122,6 +123,7 @@ this.discrepanciasGenerales = respuestaIA.discrepanciasGenerales || [];
     this.tokensEntrada = respuestaIA.usageMetadata?.promptTokenCount || 0;
     this.tokensSalida = respuestaIA.usageMetadata?.candidatesTokenCount || 0;
     this.tokensTotales = respuestaIA.usageMetadata?.totalTokenCount || 0;
+    this.metricasCedula = respuestaIA.metricas || null;
 
       // 🔹 AUTO-RELLENADO INTELIGENTE Y DINÁMICO:
       
