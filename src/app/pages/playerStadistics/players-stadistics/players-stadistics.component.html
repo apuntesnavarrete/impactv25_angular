@@ -53,160 +53,156 @@
       {{ iaCargando ? 'Analizando Cédula y Cruzando Datos...' : '⚡ Pre-llenar con IA' }}
     </button>
   </div>
-
-
-
-<h2>Debug Info</h2>
-
-
-<h3 *ngIf="teamHome">🏠 Home: {{ teamHome.name }}</h3>
-<h3 *ngIf="teamAway">🚌 Away: {{ teamAway.name }}</h3>
-
-<div *ngIf="matchData">
-  <h2>Match Info</h2>
-  <p>Date: {{ matchData.date }}</p>
-  <p>Matchday: {{ matchData.matchday }}</p>
-  <p>Score: {{ matchData.localgoals }} - {{ matchData.visitangoals }}</p>
-
-  <h3>Team Home</h3>
-  <p>Name: {{ teamHome?.name }}</p>
-
-  <h3>Team Away</h3>
-  <p>Name: {{ teamAway?.name }}</p>
 </div>
 
-
-<!-- 2. DISCREPANCIAS DEL EQUIPO LOCAL -->
-  <div *ngIf="discrepanciasLocal.length > 0" style="margin-top: 15px; background: #fffbeb; border: 1px solid #fde68a; padding: 15px; border-radius: 6px;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-      <h4 style="margin: 0; color: #92400e; display: flex; align-items: center; gap: 5px;">
-        🏠 Errores en Cédula - {{ teamHome?.name || 'Local' }}:
-      </h4>
-      <button (click)="copiarTodasLasDiscrepancias(discrepanciasLocal, 'Discrepancias ' + (teamHome?.name || 'Local'))" style="background: #92400e; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold;">
-        📋 Copiar Todas
-      </button>
+<div class="equipos-layout">
+  <section class="equipo-panel equipo-home">
+    <div class="equipo-header">
+      <h3>🏠 {{ teamHome?.name || 'Equipo Local' }}</h3>
+      <span class="equipo-score" *ngIf="matchData">{{ matchData.localgoals }}</span>
     </div>
-    <ul style="color: #92400e; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.6;">
-      <li *ngFor="let item of discrepanciasLocal; let i = index" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; background: rgba(255,255,255,0.5); padding: 4px 8px; border-radius: 4px;">
-        <span>• {{ item }}</span>
-        <button (click)="eliminarDiscrepancia(discrepanciasLocal, i)" style="background: none; color: #92400e; border: none; font-size: 16px; font-weight: bold; cursor: pointer; padding: 0 5px; line-height: 1;">
-          ×
+
+    <div *ngIf="discrepanciasLocal.length > 0" class="discrepancias-panel discrepancias-local">
+      <div class="discrepancias-header">
+        <h4>Errores en Cédula - {{ teamHome?.name || 'Local' }}</h4>
+        <button type="button" class="discrepancias-copy" (click)="copiarTodasLasDiscrepancias(discrepanciasLocal, 'Discrepancias ' + (teamHome?.name || 'Local'))">
+          Copiar todas
         </button>
-      </li>
-    </ul>
-  </div>
-   
-<!-- Team Home -->
-<h3>🏠 {{ teamHome?.name }}</h3>
-<form [ngClass]="{ 'formulario-exitoso': formularioHomeCompletado }" (ngSubmit)="submitHomeForm()">
-  <div
-    *ngFor="let jugador of rostersTeamHome; let i = index"
-    [ngClass]="{
-      'jugador-row': true,
-      'jugador-activo': jugador.asistio || jugador.goles > 0
-    }"
-  >
-    <label>
-      <input
-        type="checkbox"
-        [(ngModel)]="rostersTeamHome[i].asistio"
-        name="homeCheck{{ i }}"
-      />
-      <strong>ID:</strong> {{ jugador.participants.id }} –
-      <span>{{ jugador.participants.name }} ----> Dorsal .-{{ jugador.dorsal }}</span>
-    </label>
-
-    <input
-      type="number"
-      min="0"
-      [(ngModel)]="rostersTeamHome[i].goles"
-      name="homeGoles{{ i }}"
-      placeholder="Goles"
-      class="goles-input"
-    />
-  </div>
-
-  <div class="resumen">
-    <p>Jugadores marcados: {{ countAsistentesHome }}</p>
-    <p>Total de goles: {{ totalGolesHome }}</p>
-  </div>
-
-  <button type="submit">Registrar asistencia Home</button>
-</form>
-
-<div *ngIf="golesRestantesHome > 0" class="alert info">
-  ⚠️ You need to add {{ golesRestantesHome }} more goal(s).
-</div>
-<div *ngIf="golesRestantesHome < 0" class="alert error">
-  ❌ You passed by {{ -golesRestantesHome }} goal(s)!
-</div>
-<hr />
-
-<!-- 3. DISCREPANCIAS DEL EQUIPO VISITANTE -->
-  <div *ngIf="discrepanciasVisitante.length > 0" style="margin-top: 15px; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 15px; border-radius: 6px;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-      <h4 style="margin: 0; color: #166534; display: flex; align-items: center; gap: 5px;">
-        🚌 Errores en Cédula - {{ teamAway?.name || 'Visitante' }}:
-      </h4>
-      <button (click)="copiarTodasLasDiscrepancias(discrepanciasVisitante, 'Discrepancias ' + (teamAway?.name || 'Visitante'))" style="background: #166534; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold;">
-        📋 Copiar Todas
-      </button>
+      </div>
+      <ul class="discrepancias-list">
+        <li *ngFor="let item of discrepanciasLocal; let i = index">
+          <span>• {{ item }}</span>
+          <button type="button" class="discrepancias-delete" (click)="eliminarDiscrepancia(discrepanciasLocal, i)">×</button>
+        </li>
+      </ul>
     </div>
-    <ul style="color: #166534; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.6;">
-      <li *ngFor="let item of discrepanciasVisitante; let i = index" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; background: rgba(255,255,255,0.5); padding: 4px 8px; border-radius: 4px;">
-        <span>• {{ item }}</span>
-        <button (click)="eliminarDiscrepancia(discrepanciasVisitante, i)" style="background: none; color: #166534; border: none; font-size: 16px; font-weight: bold; cursor: pointer; padding: 0 5px; line-height: 1;">
-          ×
+
+    <form [ngClass]="{ 'formulario-exitoso': formularioHomeCompletado }" (ngSubmit)="submitHomeForm()">
+      <div class="roster-grid">
+        <div
+          *ngFor="let jugador of rostersTeamHome; let i = index"
+          class="jugador-card"
+          [class.jugador-activo]="jugador.asistio || jugador.goles > 0"
+          [class.ya-registrado]="jugador.yaRegistrado"
+        >
+          <div class="card-top">
+            <label class="asistencia-label">
+              <input
+                type="checkbox"
+                [(ngModel)]="rostersTeamHome[i].asistio"
+                name="homeCheck{{ i }}"
+                [disabled]="jugador.yaRegistrado"
+              />
+              <span>Asistió</span>
+            </label>
+            <span class="registrado-badge" *ngIf="jugador.yaRegistrado">Registrado</span>
+          </div>
+          <div class="jugador-id">ID {{ jugador.participants.id }}</div>
+          <div class="jugador-dorsal">Dorsal {{ jugador.dorsal }}</div>
+          <div class="jugador-nombre" [title]="jugador.participants.name">{{ jugador.participants.name }}</div>
+          <input
+            type="number"
+            min="0"
+            [(ngModel)]="rostersTeamHome[i].goles"
+            name="homeGoles{{ i }}"
+            placeholder="Goles"
+            class="goles-input"
+            [disabled]="jugador.yaRegistrado"
+          />
+        </div>
+      </div>
+
+      <div class="resumen">
+        <p>Marcados: {{ countAsistentesHome }}</p>
+        <p>Goles: {{ totalGolesHome }}</p>
+        <p>Registrados: {{ countRegistradosHome }}</p>
+        <p>Pendientes: {{ countPendientesHome }}</p>
+      </div>
+
+      <button type="submit" class="submit-btn" [disabled]="countPendientesHome === 0">Registrar asistencia Home</button>
+    </form>
+
+    <div *ngIf="golesRestantesHome > 0" class="alert info">
+      Faltan {{ golesRestantesHome }} gol(es) por asignar.
+    </div>
+    <div *ngIf="golesRestantesHome < 0" class="alert error">
+      Te pasaste por {{ -golesRestantesHome }} gol(es).
+    </div>
+  </section>
+
+  <section class="equipo-panel equipo-away">
+    <div class="equipo-header">
+      <h3>🚌 {{ teamAway?.name || 'Equipo Visitante' }}</h3>
+      <span class="equipo-score" *ngIf="matchData">{{ matchData.visitangoals }}</span>
+    </div>
+
+    <div *ngIf="discrepanciasVisitante.length > 0" class="discrepancias-panel discrepancias-away">
+      <div class="discrepancias-header">
+        <h4>Errores en Cédula - {{ teamAway?.name || 'Visitante' }}</h4>
+        <button type="button" class="discrepancias-copy" (click)="copiarTodasLasDiscrepancias(discrepanciasVisitante, 'Discrepancias ' + (teamAway?.name || 'Visitante'))">
+          Copiar todas
         </button>
-      </li>
-    </ul>
-  </div>
+      </div>
+      <ul class="discrepancias-list">
+        <li *ngFor="let item of discrepanciasVisitante; let i = index">
+          <span>• {{ item }}</span>
+          <button type="button" class="discrepancias-delete" (click)="eliminarDiscrepancia(discrepanciasVisitante, i)">×</button>
+        </li>
+      </ul>
+    </div>
 
-<!-- Team Away -->
-<h3>🚌 {{ teamAway?.name }}</h3>
-<form [ngClass]="{ 'formulario-exitoso': formularioAwayCompletado }" (ngSubmit)="submitAwayForm()">
-  <div
-    *ngFor="let jugador of rostersTeamAway; let i = index"
-    [ngClass]="{
-      'jugador-row': true,
-      'jugador-activo': jugador.asistio || jugador.goles > 0
-    }"
-  >
-    <label>
-      <input
-        type="checkbox"
-        [(ngModel)]="rostersTeamAway[i].asistio"
-        name="awayCheck{{ i }}"
-      />
-      <strong>ID:</strong> {{ jugador.participants.id }} –
-      <span>{{ jugador.participants.name }} ----> Dorsal .-{{ jugador.dorsal }}</span>
-    </label>
+    <form [ngClass]="{ 'formulario-exitoso': formularioAwayCompletado }" (ngSubmit)="submitAwayForm()">
+      <div class="roster-grid">
+        <div
+          *ngFor="let jugador of rostersTeamAway; let i = index"
+          class="jugador-card"
+          [class.jugador-activo]="jugador.asistio || jugador.goles > 0"
+          [class.ya-registrado]="jugador.yaRegistrado"
+        >
+          <div class="card-top">
+            <label class="asistencia-label">
+              <input
+                type="checkbox"
+                [(ngModel)]="rostersTeamAway[i].asistio"
+                name="awayCheck{{ i }}"
+                [disabled]="jugador.yaRegistrado"
+              />
+              <span>Asistió</span>
+            </label>
+            <span class="registrado-badge" *ngIf="jugador.yaRegistrado">Registrado</span>
+          </div>
+          <div class="jugador-id">ID {{ jugador.participants.id }}</div>
+          <div class="jugador-dorsal">Dorsal {{ jugador.dorsal }}</div>
+          <div class="jugador-nombre" [title]="jugador.participants.name">{{ jugador.participants.name }}</div>
+          <input
+            type="number"
+            min="0"
+            [(ngModel)]="rostersTeamAway[i].goles"
+            name="awayGoles{{ i }}"
+            placeholder="Goles"
+            class="goles-input"
+            [disabled]="jugador.yaRegistrado"
+          />
+        </div>
+      </div>
 
-    <input
-      type="number"
-      min="0"
-      [(ngModel)]="rostersTeamAway[i].goles"
-      name="awayGoles{{ i }}"
-      placeholder="Goles"
-      class="goles-input"
-    />
-  </div>
+      <div class="resumen">
+        <p>Marcados: {{ countAsistentesAway }}</p>
+        <p>Goles: {{ totalGolesAway }}</p>
+        <p>Registrados: {{ countRegistradosAway }}</p>
+        <p>Pendientes: {{ countPendientesAway }}</p>
+      </div>
 
-  <div class="resumen">
-    <p>Jugadores marcados: {{ countAsistentesAway }}</p>
-    <p>Total de goles: {{ totalGolesAway }}</p>
-  </div>
+      <button type="submit" class="submit-btn" [disabled]="countPendientesAway === 0">Registrar asistencia Away</button>
+    </form>
 
-  <button type="submit">Registrar asistencia Away</button>
-</form>
-
-
-  <!-- For Away -->
-<div *ngIf="golesRestantesAway > 0" class="alert info">
-  ⚠️ You need to add {{ golesRestantesAway }} more goal(s).
-</div>
-<div *ngIf="golesRestantesAway < 0" class="alert error">
-  ❌ You passed by {{ -golesRestantesAway }} goal(s)!
+    <div *ngIf="golesRestantesAway > 0" class="alert info">
+      Faltan {{ golesRestantesAway }} gol(es) por asignar.
+    </div>
+    <div *ngIf="golesRestantesAway < 0" class="alert error">
+      Te pasaste por {{ -golesRestantesAway }} gol(es).
+    </div>
+  </section>
 </div>
 
 <hr />

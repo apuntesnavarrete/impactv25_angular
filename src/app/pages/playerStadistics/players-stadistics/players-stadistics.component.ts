@@ -128,12 +128,12 @@ this.discrepanciasGenerales = respuestaIA.discrepanciasGenerales || [];
       // 1. Procesar Equipo Local
       if (respuestaIA.jugadoresLocal && Array.isArray(respuestaIA.jugadoresLocal)) {
         this.rostersTeamHome.forEach(jugador => {
+          if (jugador.yaRegistrado) return;
           const matchIA = respuestaIA.jugadoresLocal.find((j: any) => j.id === jugador.participants.id);
           if (matchIA) {
             jugador.asistio = matchIA.asistio;
             jugador.goles = matchIA.goles || 0;
           } else {
-            // Si la IA no lo mencionó, por defecto no asistió
             jugador.asistio = false;
             jugador.goles = 0;
           }
@@ -143,6 +143,7 @@ this.discrepanciasGenerales = respuestaIA.discrepanciasGenerales || [];
       // 2. Procesar Equipo Visitante
       if (respuestaIA.jugadoresVisitante && Array.isArray(respuestaIA.jugadoresVisitante)) {
         this.rostersTeamAway.forEach(jugador => {
+          if (jugador.yaRegistrado) return;
           const matchIA = respuestaIA.jugadoresVisitante.find((j: any) => j.id === jugador.participants.id);
           if (matchIA) {
             jugador.asistio = matchIA.asistio;
@@ -183,26 +184,22 @@ this.discrepanciasGenerales = respuestaIA.discrepanciasGenerales || [];
           console.log('🏠 Team Home:', this.teamHome.id);
           console.log('🚌 Team Away:', this.teamAway.id);
 
-          // Cargar rosters
-       this.rostersService.getRostersByTournamentAndTeam(this.idtorneo!, this.teamHome.id).subscribe({
-  next: (data) => {
-this.rostersTeamHome = data.sort((a: { participants: { id: number; }; }, b: { participants: { id: number; }; }) => a.participants.id - b.participants.id);
-    console.log('👕 Rosters Home (ordenados):', this.rostersTeamHome);
-  },
-  error: (err) => {
-    console.error('❌ Error cargando rosters Home:', err);
-  }
-});
-
-       this.rostersService.getRostersByTournamentAndTeam(this.idtorneo!, this.teamAway.id).subscribe({
-  next: (data) => {
-this.rostersTeamAway = data.sort((a: { participants: { id: number; }; }, b: { participants: { id: number; }; }) => a.participants.id - b.participants.id);
-    console.log('👕 Rosters Away (ordenados):', this.rostersTeamAway);
-  },
-  error: (err) => {
-    console.error('❌ Error cargando rosters Away:', err);
-  }
-});
+          this.playerStatsService.getPlayerStatsByMatchId(id).subscribe({
+            next: (stats) => {
+              const registrados = new Map<number, any>();
+              (stats || []).forEach((stat: any) => {
+                const pid = Number(stat.participants?.id ?? stat.participants);
+                if (!Number.isNaN(pid)) {
+                  registrados.set(pid, stat);
+                }
+              });
+              this.loadRosters(registrados);
+            },
+            error: (err) => {
+              console.error('Error cargando estadísticas existentes:', err);
+              this.loadRosters(new Map<number, any>());
+            }
+          });
         } else {
           console.warn('⚠️ El array de datos está vacío o mal formado');
         }
@@ -213,20 +210,70 @@ this.rostersTeamAway = data.sort((a: { participants: { id: number; }; }, b: { pa
     });
   }
 
+  private loadRosters(registrados: Map<number, any>) {
+    if (!this.idtorneo || !this.teamHome || !this.teamAway) return;
+
+    this.rostersService.getRostersByTournamentAndTeam(this.idtorneo, this.teamHome.id).subscribe({
+      next: (data) => {
+        this.rostersTeamHome = data
+          .sort((a: { participants: { id: number; }; }, b: { participants: { id: number; }; }) => a.participants.id - b.participants.id)
+          .map((jugador: any) => this.aplicarEstadoRegistrado(jugador, registrados));
+        console.log('👕 Rosters Home (ordenados):', this.rostersTeamHome);
+      },
+      error: (err) => {
+        console.error('❌ Error cargando rosters Home:', err);
+      }
+    });
+
+    this.rostersService.getRostersByTournamentAndTeam(this.idtorneo, this.teamAway.id).subscribe({
+      next: (data) => {
+        this.rostersTeamAway = data
+          .sort((a: { participants: { id: number; }; }, b: { participants: { id: number; }; }) => a.participants.id - b.participants.id)
+          .map((jugador: any) => this.aplicarEstadoRegistrado(jugador, registrados));
+        console.log('👕 Rosters Away (ordenados):', this.rostersTeamAway);
+      },
+      error: (err) => {
+        console.error('❌ Error cargando rosters Away:', err);
+      }
+    });
+  }
+
+  private aplicarEstadoRegistrado(jugador: any, registrados: Map<number, any>) {
+    const pid = Number(jugador.participants?.id ?? jugador.participants);
+    const existente = registrados.get(pid);
+    if (existente) {
+      return {
+        ...jugador,
+        asistio: true,
+        goles: Number(existente.annotations ?? 0),
+        yaRegistrado: true
+      };
+    }
+    return {
+      ...jugador,
+      yaRegistrado: false
+    };
+  }
+
 
 submitHomeForm() {
-  const filteredArray = this.rostersTeamHome
-    .filter(j => j.asistio)
-    .map(j => ({
-      annotations: Number(j.goles) || 0,
-      attendance: true,
-      matches: this.matchData.id,
-      participants: j.participants,
-      teams: j.teams
-    }));
+  const seleccionados = this.rostersTeamHome.filter(j => j.asistio && !j.yaRegistrado);
+  if (seleccionados.length === 0) {
+    alert('No hay jugadores nuevos para registrar en el equipo local.');
+    return;
+  }
+
+  const filteredArray = seleccionados.map(j => ({
+    annotations: Number(j.goles) || 0,
+    attendance: true,
+    matches: this.matchData.id,
+    participants: j.participants,
+    teams: j.teams
+  }));
 
   this.playerStatsService.sendPlayerStats(filteredArray).subscribe({
-    next: (res) => {
+    next: () => {
+      seleccionados.forEach(j => j.yaRegistrado = true);
       alert(`${filteredArray.length} jugadores registrados correctamente (local).`);
       this.formularioHomeCompletado = true;
     },
@@ -238,18 +285,23 @@ submitHomeForm() {
 }
 
 submitAwayForm() {
-  const filteredArray = this.rostersTeamAway
-    .filter(j => j.asistio)
-    .map(j => ({
-      annotations: Number(j.goles) || 0,
-      attendance: true,
-      matches: this.matchData.id,
-      participants: j.participants,
-      teams: j.teams
-    }));
+  const seleccionados = this.rostersTeamAway.filter(j => j.asistio && !j.yaRegistrado);
+  if (seleccionados.length === 0) {
+    alert('No hay jugadores nuevos para registrar en el equipo visitante.');
+    return;
+  }
+
+  const filteredArray = seleccionados.map(j => ({
+    annotations: Number(j.goles) || 0,
+    attendance: true,
+    matches: this.matchData.id,
+    participants: j.participants,
+    teams: j.teams
+  }));
 
   this.playerStatsService.sendPlayerStats(filteredArray).subscribe({
-    next: (res) => {
+    next: () => {
+      seleccionados.forEach(j => j.yaRegistrado = true);
       alert(`${filteredArray.length} jugadores registrados correctamente (visitante).`);
       this.formularioAwayCompletado = true;
     },
@@ -270,6 +322,14 @@ get totalGolesHome(): number {
     .reduce((sum, j) => sum + (Number(j.goles) || 0), 0);
 }
 
+get countRegistradosHome(): number {
+  return this.rostersTeamHome.filter(j => j.yaRegistrado).length;
+}
+
+get countPendientesHome(): number {
+  return this.rostersTeamHome.filter(j => j.asistio && !j.yaRegistrado).length;
+}
+
 get countAsistentesAway(): number {
   return this.rostersTeamAway.filter(j => j.asistio).length;
 }
@@ -278,6 +338,14 @@ get totalGolesAway(): number {
   return this.rostersTeamAway
     .filter(j => j.asistio)
     .reduce((sum, j) => sum + (Number(j.goles) || 0), 0);
+}
+
+get countRegistradosAway(): number {
+  return this.rostersTeamAway.filter(j => j.yaRegistrado).length;
+}
+
+get countPendientesAway(): number {
+  return this.rostersTeamAway.filter(j => j.asistio && !j.yaRegistrado).length;
 }
 
 get golesRestantesHome(): number {

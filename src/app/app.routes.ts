@@ -114,7 +114,7 @@ export const routes: Routes = [
   { path: ':liga/:Categoria/equipos', component: EquiposTournamentsComponent },
   { path: ':liga/:Categoria/addequipos', component: AddequiposbytournamentsComponent },
 
-    { path: ':liga/:Categoria/partidos/:idpartido', component: PlayersStadisticsComponent },
+    { path: ':liga/:Categoria/partidos/:idpartido', component: PlayersStadisticsComponent, canActivate: [authGuard] },
     { path: ':liga/:Categoria/partidos/ver/:idpartido', component: VerplayersStadisticsComponent },
     { path: ':liga/:Categoria/partidos/ver2/:idpartido', component: VernewplayerStadisticsComponent },
 
