@@ -1,0 +1,59 @@
+[33m5891abf[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mdocs/guia-ia[m[33m)[m menu ligas traidas desde la api-db y mejoras esteticas
+[33m85cc763[m[33m ([m[1;31morigin/master[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmaster[m[33m)[m tabla general simple y descargable , tambien su version json
+[33m1ff4f7c[m gemini funcionando
+[33m8b2e573[m json registros para imprimir
+[33m4136235[m modificacion estable 16-julio-2026
+[33mc249c6b[m orden hoja de registros
+[33m9b2b1bb[m calendario dinamico en el roll
+[33m233fcd1[m roles y registro automatizados
+[33ma089a36[m narrativas automaticas
+[33mc34324a[m mejoras discrepancias interfaz separacion y copia facil
+[33m2352a8f[m Configurar gitignore para proteger las claves de entorno
+[33m6e1902d[m roll modficaciones 15-junio
+[33m155aa12[m roll detalles funcional
+[33m264e166[m size registros
+[33m2acda5f[m nuevo diseño resultado
+[33m56278e4[m json versus
+[33m0b1794a[m json general btn
+[33ma3c1328[m generar asistencias y goleo anuales provisionales
+[33mb0ee8be[m json para add planteles
+[33m9dd6151[m agregar planteles inicio
+[33m24affe2[m agregar equipos inicio
+[33m71fd6e0[m agregar asistencias
+[33m67e12cf[m ordenar planteles por id
+[33mfe8b21c[m agregar planteles link
+[33ma358595[m agregar equipos
+[33me6c3dd5[m modificacion auth , revision de token
+[33m7e6d966[m mejoras tabla general
+[33m8368650[m agregar partidos
+[33m4ea5569[m mejoras en roll sugerencias
+[33m833a716[m roll , gnerador de roll
+[33mb2614cb[m registros cards
+[33mb45b674[m planteles 1ra tabla
+[33m20620b1[m partidos doble filtro
+[33mf95658d[m goleo arreglos
+[33mdd1e5c3[m goleo funciones ,componente y estructura
+[33m5c06dd3[m mejoras tabalgeneral y getid tournaments
+[33m1d1a466[m obtener tournamenteid by liga y categori
+[33m56f5a71[m boton descargar
+[33m4015444[m base tabla general
+[33mbfd6461[m menu categoria
+[33meb6f06d[m mover la funcion getUniqueCategoriesByLeague al backend
+[33mde7e66f[m tournamentens add
+[33maab2db8[m ver tournamentes con alias
+[33m72f29dd[m torneos nuevos
+[33m1368464[m agregar ligas lectura
+[33m784f6ad[m equipos casi terminado
+[33m8ee54fc[m agregar equipos leer
+[33m57b751f[m editar jugador con imagen
+[33m53efd6c[m visualizar foto en editar
+[33m10694d1[m arreglar imagenes tabla
+[33mdf92bd6[m componente agregar new jugador
+[33me6f617b[m servicio auth
+[33m4d167e0[m loguin en funcionamiento
+[33me8af97e[m modificacion de filterjugadores
+[33ma3c6e60[m filtro jugadores
+[33m56e2d28[m http funcionando
+[33m4e01681[m estilos menus
+[33m9909e65[m primeras rutas
+[33m6871497[m initial commit

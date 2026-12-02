@@ -3,12 +3,12 @@ import html2canvas from 'html2canvas';
 import { BtnDescargarComponent } from '../utils/btn-descargar/btn-descargar.component';
 import { FilarollComponent } from './filaroll/filaroll.component';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { forkJoin, of } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { EquiposApiService } from '../../service/peticiones/teams/teams.service';
 import { GeminiService } from '../../service/gemini/gemini.service';
+import { TournamentsApiService } from '../../service/peticiones/torneos/torneos.service';
 import { ActivatedRoute } from '@angular/router';
-// Importamos el servicio de Gemini
 
 @Component({
   selector: 'app-rollvisual',
@@ -50,11 +50,11 @@ liga: string = '';
 
   @ViewChild('poster', { static: false }) posterElement!: ElementRef;
 
-  // Inyectamos el GeminiService en el constructor
   constructor(
     private equiposService: EquiposApiService,
     private geminiService: GeminiService,
-      private route: ActivatedRoute
+    private tournamentsService: TournamentsApiService,
+    private route: ActivatedRoute
   ) {}
 
 ngOnInit(): void {
@@ -177,40 +177,78 @@ actualizarPartidos() {
   }
 
   obtenerEImprimirEquipos() {
-   let ids: string[] = [];
+    if (!this.liga) {
+      console.warn('No se pudo determinar la liga para cargar torneos.');
+      this.listaOficialEquipos = [];
+      return;
+    }
 
-  if (this.liga === 'AGUIGOL') {
-    ids = ['60', '59', '54', '55'];
-  }
+    this.tournamentsService.getUniqueCategoriesByLeague(this.liga).pipe(
+      switchMap((categorias: string[]) => {
+        if (!categorias || categorias.length === 0) {
+          return of([]);
+        }
 
-  if (this.liga === 'ED') {
-    ids = ['66', '58', '67'];
-  }
+        const peticionesTorneos = categorias.map(categoria =>
+          this.tournamentsService.getTournamentsByLeagueAndCategory(this.liga, categoria).pipe(
+            catchError(error => {
+              console.error(`Error obteniendo torneos para ${this.liga}/${categoria}:`, error);
+              return of([]);
+            })
+          )
+        );
 
+        return forkJoin(peticionesTorneos).pipe(
+          map((torneosPorCategoria: any[][]) => {
+            return torneosPorCategoria
+              .map(torneos => (torneos && torneos.length > 0 ? torneos[torneos.length - 1] : null))
+              .filter(torneo => torneo?.id != null);
+          })
+        );
+      }),
+      switchMap((torneosSeleccionados: any[]) => {
+        if (torneosSeleccionados.length === 0) {
+          return of([]);
+        }
 
-    console.log(ids)
-   //crear 2 localstorage para el json generado
-    const peticiones = ids.map(id => this.equiposService.getTeamsByTournaments(id));
+        const peticionesEquipos = torneosSeleccionados.map(torneo =>
+          this.equiposService.getTeamsByTournaments(String(torneo.id)).pipe(
+            map((equipos: any[]) => ({ torneo, equipos: equipos || [] })),
+            catchError(error => {
+              console.error(`Error obteniendo equipos para torneo ${torneo.id}:`, error);
+              return of({ torneo, equipos: [] });
+            })
+          )
+        );
 
-    forkJoin(peticiones).pipe(
-      map((respuestas: any[][]) => {
-        const todosLosDatos = respuestas.flat();
-        return todosLosDatos.map(item => ({
-          categoria: item.tournaments?.idName || 'Sin categoría',
-          id_categoria: item.tournaments?.id ||  "sin id",
-          nombreEquipo: item.teams?.name || 'Sin nombre',
-           id_equipo: item.teams?.id || 'Sin id',
-          logo: item.teams?.logo || 'Sin logo'
-        }));
+        return forkJoin(peticionesEquipos);
+      }),
+      map((respuestas: any[]) => {
+        return respuestas.flatMap(({ torneo, equipos }) =>
+          equipos.map((item: any) => ({
+            categoria: item.tournaments?.idName || torneo?.categories?.categorias || 'Sin categoría',
+            id_categoria: item.tournaments?.id || torneo?.id || 'sin id',
+            nombreEquipo: item.teams?.name || 'Sin nombre',
+            id_equipo: item.teams?.id || 'Sin id',
+            logo: item.teams?.logo || 'Sin logo'
+          }))
+        );
+      }),
+      catchError(error => {
+        console.error('Error cargando la lista oficial de equipos:', error);
+        return of([]);
       })
     ).subscribe({
       next: (resultadoLimpio) => {
-        // GUARDAMOS el resultado oficial en nuestra variable global
         this.listaOficialEquipos = resultadoLimpio;
-        console.log('--- LISTA DE EQUIPOS PUESTA EN MEMORIA ---');
+        console.log('--- LISTA DE EQUIPOS PUESTA EN MEMORIA ---', resultadoLimpio);
+        if (resultadoLimpio.length === 0) {
+          console.warn('No se encontraron equipos/torneos para la liga actual.');
+        }
       },
       error: (error) => {
         console.error('Error al obtener los equipos:', error);
+        this.listaOficialEquipos = [];
       }
     });
   }
