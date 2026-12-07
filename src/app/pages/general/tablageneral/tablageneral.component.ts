@@ -2,16 +2,19 @@ import { Component, OnInit } from '@angular/core';
 import { TablaGeneralService } from '../../../service/peticiones/tablageneral/tabla-general.service';
 import { CommonModule } from '@angular/common';
 import { TablaGeneralLayerComponent } from '../../../components/tablageneralLayer/tablageneral-layer/tablageneral-layer.component';
+import { TablaGeneralPosterComponent } from '../../../components/tablageneralLayer/tablageneral-poster/tablageneral-poster.component';
 import { BtnDescargarComponent } from '../../../components/utils/btn-descargar/btn-descargar.component';
 import { ActivatedRoute } from '@angular/router';
 import { TournamentsApiService } from '../../../service/peticiones/torneos/torneos.service';
 import { MenuCategoriaComponent } from "../../../menu/menu-categoria/menu-categoria.component";
 import { EquiposApiService } from '../../../service/peticiones/teams/teams.service';
+import { PartidotorneoService } from '../../../service/peticiones/partidos/partidotorneo.service';
 import html2canvas from 'html2canvas';
 
 interface ClasificacionRow {
   equipoId: number | string;
   equipo: string;
+  logo?: string;
   puntos: number;
   goles: number;
   golesRecibidos: number;
@@ -20,12 +23,13 @@ interface ClasificacionRow {
   partidosPerdidos: number;
   partidosGanadosDesempate: number;
   partidosPerdidosDesempate: number;
+  partidosEmpatados?: number;
 }
 
 @Component({
   selector: 'app-tablageneral',
   standalone: true,
-  imports: [CommonModule, TablaGeneralLayerComponent, BtnDescargarComponent, MenuCategoriaComponent],
+  imports: [CommonModule, TablaGeneralLayerComponent, TablaGeneralPosterComponent, BtnDescargarComponent, MenuCategoriaComponent],
   templateUrl: './tablageneral.component.html',
   styleUrls: ['./tablageneral.component.css']
 })
@@ -37,12 +41,15 @@ export class TablageneralComponent implements OnInit {
   liga?: string;
   categoria?: string;
   nombreArchivo: string = 'tabla-general';
+  jornada: number | null = null;
+  fecha: string = '';
 
   constructor(
     private tablaService: TablaGeneralService,
     private tournamentService: TournamentsApiService,
     private route: ActivatedRoute,
-    private equiposService: EquiposApiService
+    private equiposService: EquiposApiService,
+    private partidoService: PartidotorneoService
   ) {}
 
  toggleJson(): void {
@@ -86,6 +93,7 @@ export class TablageneralComponent implements OnInit {
   ngOnInit(): void {
     this.liga = this.route.snapshot.paramMap.get('liga') ?? undefined;
     this.categoria = this.route.snapshot.paramMap.get('Categoria') ?? undefined;
+    this.fecha = this.formatearFecha(new Date());
 
     if (this.liga && this.categoria) {
       const fecha = new Date().toISOString().split('T')[0];
@@ -107,6 +115,7 @@ export class TablageneralComponent implements OnInit {
           const id = torneoMasReciente.id;
           this.idTorneo = id;
 
+          this.obtenerJornadaYFecha(id);
           this.obtenerClasificacionFiltrada(id);
         } else {
           console.warn('No se encontró torneo para:', liga, categoria);
@@ -144,6 +153,46 @@ export class TablageneralComponent implements OnInit {
         this.clasificacion = [];
       }
     });
+  }
+
+  private obtenerJornadaYFecha(idTorneo: number): void {
+    this.partidoService.getMatchesByTorneoId(idTorneo).subscribe({
+      next: (partidos: any[]) => {
+        if (!Array.isArray(partidos) || partidos.length === 0) return;
+
+        const jornadas = partidos
+          .map((partido) => Number(partido.matchday))
+          .filter((jornada) => Number.isFinite(jornada));
+
+        if (jornadas.length > 0) {
+          this.jornada = Math.max(...jornadas);
+        }
+
+        const fechas = partidos
+          .map((partido) => partido.date)
+          .filter((fecha: string) => !!fecha)
+          .sort();
+
+        if (fechas.length > 0) {
+          this.fecha = this.formatearFecha(fechas[fechas.length - 1]);
+        }
+      },
+      error: (err) => {
+        console.warn('No se pudo obtener la jornada/fecha de los partidos:', err);
+      }
+    });
+  }
+
+  private formatearFecha(fecha: string | Date): string {
+    const date = fecha instanceof Date ? fecha : new Date(`${fecha}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return '';
+
+    const meses = [
+      'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+      'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
+    ];
+
+    return `${date.getDate()}-${meses[date.getMonth()]}-${date.getFullYear()}`;
   }
 }
 

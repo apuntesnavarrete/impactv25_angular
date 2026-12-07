@@ -8,6 +8,10 @@ import { FormsModule } from '@angular/forms';
 import { environment } from '../../../../environments/environment';
 import { PlayersStadisticsService } from '../../../service/peticiones/playersStadistics/players-stadistics.service';
 import { GeminiService } from '../../../service/gemini/gemini.service';
+import {
+  DraftPartidoPapeleta,
+  PapeletasDraftService
+} from '../../../service/papeletas/papeletas-draft.service';
 
 @Component({
   selector: 'app-players-stadistics',
@@ -44,6 +48,9 @@ metricasCedula: any = null;
 discrepanciasLocal: string[] = [];
 discrepanciasVisitante: string[] = [];
 discrepanciasGenerales: string[] = [];
+prellenadoDesdePapeletas = false;
+discrepanciasPapeletas: string[] = [];
+private draftPartido: DraftPartidoPapeleta | null = null;
   
 
   constructor(
@@ -52,7 +59,8 @@ discrepanciasGenerales: string[] = [];
     private rostersService: RostersService,
     private tournamentService: TournamentsApiService,
     private playerStatsService: PlayersStadisticsService,
-    private geminiService: GeminiService
+    private geminiService: GeminiService,
+    private draftService: PapeletasDraftService
   ) {}
 
   ngOnInit(): void {
@@ -60,30 +68,22 @@ discrepanciasGenerales: string[] = [];
     this.liga = this.route.snapshot.paramMap.get('liga') ?? undefined;
     this.categoria = this.route.snapshot.paramMap.get('Categoria') ?? undefined;
 
-    if (this.liga && this.categoria) {
+    if (this.categoria) {
       this.torneo = this.categoria.charAt(0).toUpperCase() + this.categoria.slice(1);
-
-      this.tournamentService.getTournamentsByLeagueAndCategory(this.liga, this.categoria).subscribe({
-        next: (torneos) => {
-          if (torneos.length > 0) {
-            const torneoMasReciente = torneos.sort((a, b) => b.idName.localeCompare(a.idName))[0];
-            this.idtorneo = torneoMasReciente.id;
-
-            console.log('ID del torneo más reciente:', this.idtorneo);
-
-            // Solo ahora que tenemos el torneo, pedimos el partido
-            this.loadMatch();
-          } else {
-            console.warn('No se encontró torneo para:', this.liga, this.categoria);
-          }
-        },
-        error: (err) => {
-          console.error('Error al obtener torneos:', err);
-        }
-      });
-    } else {
-      console.warn('Parámetros de liga o categoría no encontrados en la URL');
     }
+
+    const idPartido = Number(this.idpartido);
+    if (Number.isInteger(idPartido) && idPartido > 0) {
+      this.draftPartido = this.draftService.obtenerPartido(idPartido);
+      this.discrepanciasPapeletas = [...(this.draftPartido?.discrepancias || [])];
+    }
+
+    if (!this.idpartido) {
+      console.warn('Parámetro idpartido no encontrado en la URL');
+      return;
+    }
+
+    this.loadMatch();
   }
 
 
@@ -139,6 +139,7 @@ this.discrepanciasGenerales = respuestaIA.discrepanciasGenerales || [];
             jugador.asistio = false;
             jugador.goles = 0;
           }
+          jugador.prellenado = true;
         });
       }
 
@@ -154,6 +155,7 @@ this.discrepanciasGenerales = respuestaIA.discrepanciasGenerales || [];
             jugador.asistio = false;
             jugador.goles = 0;
           }
+          jugador.prellenado = true;
         });
       }
 
@@ -172,42 +174,105 @@ this.discrepanciasGenerales = respuestaIA.discrepanciasGenerales || [];
 
 
   loadMatch() {
-    if (!this.idpartido || !this.idtorneo) return;
+    if (!this.idpartido) return;
 
     const id = parseInt(this.idpartido, 10);
+    if (!Number.isInteger(id) || id <= 0) return;
 
     this.partidoService.getMatch(id).subscribe({
       next: (data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          this.matchData = data[0];
-          this.teamHome = this.matchData.teamHome;
-          this.teamAway = this.matchData.teamAway;
-
-          console.log('🏠 Team Home:', this.teamHome.id);
-          console.log('🚌 Team Away:', this.teamAway.id);
-
-          this.playerStatsService.getPlayerStatsByMatchId(id).subscribe({
-            next: (stats) => {
-              const registrados = new Map<number, any>();
-              (stats || []).forEach((stat: any) => {
-                const pid = Number(stat.participants?.id ?? stat.participants);
-                if (!Number.isNaN(pid)) {
-                  registrados.set(pid, stat);
-                }
-              });
-              this.loadRosters(registrados);
-            },
-            error: (err) => {
-              console.error('Error cargando estadísticas existentes:', err);
-              this.loadRosters(new Map<number, any>());
-            }
-          });
-        } else {
-          console.warn('⚠️ El array de datos está vacío o mal formado');
+        const match = Array.isArray(data) ? data[0] : data;
+        if (!match) {
+          console.warn('⚠️ El partido no tiene datos válidos');
+          return;
         }
+
+        this.matchData = match;
+        this.teamHome = match.teamHome;
+        this.teamAway = match.teamAway;
+
+        console.log('🏠 Team Home:', this.teamHome?.id);
+        console.log('🚌 Team Away:', this.teamAway?.id);
+
+        const torneoId = this.extraerTorneoId(match);
+        if (torneoId) {
+          this.idtorneo = torneoId;
+          this.cargarEstadisticasYPlantillas(id);
+          return;
+        }
+
+        this.resolverTorneoPorCategoria(() => this.cargarEstadisticasYPlantillas(id));
       },
       error: (err) => {
         console.error('Error fetching match', err);
+      }
+    });
+  }
+
+  private extraerTorneoId(match: any): number | undefined {
+    const torneo = Array.isArray(match?.tournaments)
+      ? match.tournaments[0]
+      : match?.tournaments ?? match?.tournament ?? match?.torneo;
+    const id = Number(
+      torneo?.id ??
+        torneo?.tournamentsId ??
+        torneo?.idTorneo ??
+        match?.tournamentsId ??
+        match?.idtorneo ??
+        torneo
+    );
+    return Number.isInteger(id) && id > 0 ? id : undefined;
+  }
+
+  private resolverTorneoPorCategoria(onListo: () => void): void {
+    if (!this.liga || !this.categoria) {
+      console.warn('No se pudo determinar el torneo del partido.');
+      return;
+    }
+
+    this.tournamentService.getTournamentsByLeagueAndCategory(this.liga, this.categoria).subscribe({
+      next: (torneos) => {
+        const lista = Array.isArray(torneos) ? torneos : [];
+        if (lista.length === 0) {
+          console.warn('No se encontró torneo para:', this.liga, this.categoria);
+          return;
+        }
+
+        const torneoMasReciente = [...lista].sort((a, b) =>
+          String(b?.idName ?? '').localeCompare(String(a?.idName ?? ''))
+        )[0];
+        const idTorneo = Number(torneoMasReciente?.id);
+        if (!Number.isInteger(idTorneo) || idTorneo <= 0) {
+          console.warn('El torneo encontrado no tiene un ID válido:', torneoMasReciente);
+          return;
+        }
+
+        this.idtorneo = idTorneo;
+        onListo();
+      },
+      error: (err) => {
+        console.error('Error al obtener torneos:', err);
+      }
+    });
+  }
+
+  private cargarEstadisticasYPlantillas(id: number): void {
+    if (!this.idtorneo) return;
+
+    this.playerStatsService.getPlayerStatsByMatchId(id).subscribe({
+      next: (stats) => {
+        const registrados = new Map<number, any>();
+        (stats || []).forEach((stat: any) => {
+          const pid = Number(stat.participants?.id ?? stat.participants);
+          if (!Number.isNaN(pid)) {
+            registrados.set(pid, stat);
+          }
+        });
+        this.loadRosters(registrados);
+      },
+      error: (err) => {
+        console.error('Error cargando estadísticas existentes:', err);
+        this.loadRosters(new Map<number, any>());
       }
     });
   }
@@ -217,9 +282,10 @@ this.discrepanciasGenerales = respuestaIA.discrepanciasGenerales || [];
 
     this.rostersService.getRostersByTournamentAndTeam(this.idtorneo, this.teamHome.id).subscribe({
       next: (data) => {
-        this.rostersTeamHome = data
+        const rosters = data
           .sort((a: { participants: { id: number; }; }, b: { participants: { id: number; }; }) => a.participants.id - b.participants.id)
           .map((jugador: any) => this.aplicarEstadoRegistrado(jugador, registrados));
+        this.rostersTeamHome = this.aplicarDraftPapeletas(rosters, 'local');
         console.log('👕 Rosters Home (ordenados):', this.rostersTeamHome);
       },
       error: (err) => {
@@ -229,15 +295,53 @@ this.discrepanciasGenerales = respuestaIA.discrepanciasGenerales || [];
 
     this.rostersService.getRostersByTournamentAndTeam(this.idtorneo, this.teamAway.id).subscribe({
       next: (data) => {
-        this.rostersTeamAway = data
+        const rosters = data
           .sort((a: { participants: { id: number; }; }, b: { participants: { id: number; }; }) => a.participants.id - b.participants.id)
           .map((jugador: any) => this.aplicarEstadoRegistrado(jugador, registrados));
+        this.rostersTeamAway = this.aplicarDraftPapeletas(rosters, 'visitante');
         console.log('👕 Rosters Away (ordenados):', this.rostersTeamAway);
       },
       error: (err) => {
         console.error('❌ Error cargando rosters Away:', err);
       }
     });
+  }
+
+  private aplicarDraftPapeletas(
+    lista: any[],
+    lado: 'local' | 'visitante'
+  ): any[] {
+    const draft = this.draftPartido;
+    if (!draft) return lista;
+
+    const guardado = lado === 'local' ? draft.localGuardado : draft.visitanteGuardado;
+    if (guardado) return lista;
+
+    const datos = lado === 'local' ? draft.local : draft.visitante;
+    if (!Array.isArray(datos) || datos.length === 0) return lista;
+
+    let aplicado = false;
+    const resultado = lista.map((jugador) => {
+      if (jugador.yaRegistrado) return jugador;
+
+      const pid = Number(jugador.participants?.id ?? jugador.participants);
+      const dato = datos.find((item) => Number(item.id) === pid);
+      if (!dato) return jugador;
+
+      aplicado = true;
+      return {
+        ...jugador,
+        asistio: Boolean(dato.asistio),
+        goles: Number(dato.goles) || 0,
+        prellenado: true
+      };
+    });
+
+    if (aplicado) {
+      this.prellenadoDesdePapeletas = true;
+    }
+
+    return resultado;
   }
 
   private aplicarEstadoRegistrado(jugador: any, registrados: Map<number, any>) {
@@ -255,6 +359,19 @@ this.discrepanciasGenerales = respuestaIA.discrepanciasGenerales || [];
       ...jugador,
       yaRegistrado: false
     };
+  }
+
+  private marcarDraftGuardado(lado: 'local' | 'visitante'): void {
+    const id = Number(this.idpartido);
+    if (!Number.isInteger(id) || id <= 0) return;
+
+    this.draftService.marcarLadoGuardado(id, lado);
+    this.draftPartido = this.draftService.obtenerPartido(id);
+
+    if (!this.draftPartido) {
+      this.prellenadoDesdePapeletas = false;
+      this.discrepanciasPapeletas = [];
+    }
   }
 
 
@@ -276,6 +393,8 @@ submitHomeForm() {
   this.playerStatsService.sendPlayerStats(filteredArray).subscribe({
     next: () => {
       seleccionados.forEach(j => j.yaRegistrado = true);
+      this.rostersTeamHome.forEach(j => j.prellenado = false);
+      this.marcarDraftGuardado('local');
       alert(`${filteredArray.length} jugadores registrados correctamente (local).`);
       this.formularioHomeCompletado = true;
     },
@@ -304,6 +423,8 @@ submitAwayForm() {
   this.playerStatsService.sendPlayerStats(filteredArray).subscribe({
     next: () => {
       seleccionados.forEach(j => j.yaRegistrado = true);
+      this.rostersTeamAway.forEach(j => j.prellenado = false);
+      this.marcarDraftGuardado('visitante');
       alert(`${filteredArray.length} jugadores registrados correctamente (visitante).`);
       this.formularioAwayCompletado = true;
     },
@@ -311,6 +432,30 @@ submitAwayForm() {
       console.error('❌ Error enviando datos:', err);
       alert('Error al registrar asistencia visitante');
     }
+  });
+}
+
+get todosMarcadosHome(): boolean {
+  const pendientes = this.rostersTeamHome.filter(j => !j.yaRegistrado);
+  return pendientes.length > 0 && pendientes.every(j => j.asistio);
+}
+
+get todosMarcadosAway(): boolean {
+  const pendientes = this.rostersTeamAway.filter(j => !j.yaRegistrado);
+  return pendientes.length > 0 && pendientes.every(j => j.asistio);
+}
+
+toggleAsistenciaHome(): void {
+  const marcar = !this.todosMarcadosHome;
+  this.rostersTeamHome.forEach(j => {
+    if (!j.yaRegistrado) j.asistio = marcar;
+  });
+}
+
+toggleAsistenciaAway(): void {
+  const marcar = !this.todosMarcadosAway;
+  this.rostersTeamAway.forEach(j => {
+    if (!j.yaRegistrado) j.asistio = marcar;
   });
 }
 

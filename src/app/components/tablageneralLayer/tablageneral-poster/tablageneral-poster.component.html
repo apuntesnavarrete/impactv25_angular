@@ -1,0 +1,80 @@
+<div
+  class="tabla-general-poster"
+  [class.poster-compacto]="clasificacion.length > 16"
+  [class.poster-muy-compacto]="clasificacion.length > 22"
+>
+  <div class="poster-decoracion-puntos" aria-hidden="true"></div>
+
+  <svg class="poster-decoracion-flechas" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M8 19V5m0 0L4 9m4-4 4 4" stroke="#c0392b" />
+    <path d="M16 5v14m0 0 4-4m-4 4-4-4" stroke="#8e2a1f" />
+  </svg>
+
+  <header class="poster-header">
+    <p class="poster-fecha">{{ fecha }}</p>
+    <h1 class="poster-titulo">TABLA GENERAL</h1>
+    <p class="poster-jornada" *ngIf="jornada">Jornada {{ jornada }}</p>
+  </header>
+
+  <div class="poster-tabla-wrapper">
+    <table class="poster-tabla">
+      <thead>
+        <tr>
+          <th class="poster-col-pos">#</th>
+          <th class="poster-col-equipo">Equipo</th>
+          <th>PTS</th>
+          <th>GF</th>
+          <th>GC</th>
+          <th>DF</th>
+          <th>PJ</th>
+          <th>PG</th>
+          <th>PP</th>
+          <th>PGD</th>
+          <th>PPD</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let equipo of clasificacion; index as i">
+          <td class="poster-col-pos">{{ i + 1 }}</td>
+          <td class="poster-col-equipo">
+            <div class="poster-equipo">
+              <img
+                *ngIf="equipo.logo"
+                class="poster-logo-equipo"
+                [src]="getLogoEquipo(equipo)"
+                [alt]="getNombreEquipo(equipo)"
+              />
+              <span>{{ getNombreEquipo(equipo) }}</span>
+            </div>
+          </td>
+          <td>{{ equipo.puntos }}</td>
+          <td>{{ equipo.goles }}</td>
+          <td>{{ equipo.golesRecibidos }}</td>
+          <td>{{ getDF(equipo) }}</td>
+          <td>{{ equipo.partidosJugados }}</td>
+          <td>{{ equipo.partidosGanados }}</td>
+          <td>{{ equipo.partidosPerdidos }}</td>
+          <td>{{ equipo.partidosGanadosDesempate }}</td>
+          <td>{{ equipo.partidosPerdidosDesempate }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer class="poster-footer">
+    <div class="poster-footer-marca">
+      <img
+        *ngIf="getLogoLiga()"
+        class="poster-logo-liga"
+        [src]="getLogoLiga()!"
+        alt="Logo de la liga"
+      />
+      <p class="poster-liga" *ngIf="liga">LIGA {{ liga }}</p>
+    </div>
+
+    <div class="poster-footer-texto">
+      <p class="poster-categoria" *ngIf="getCategoriaLabel()">CATEGORIA {{ getCategoriaLabel() }}</p>
+      <p class="poster-cancha" *ngIf="cancha">{{ cancha }}</p>
+    </div>
+  </footer>
+</div>

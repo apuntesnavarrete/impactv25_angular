@@ -1,11 +1,23 @@
 <div class="main-container">
+<datalist id="equipos-disponibles">
+  @for (equipo of equiposDisponibles; track $index) {
+    <option [value]="equipo.nombre">{{ equipo.categoria }}</option>
+  }
+</datalist>
+<datalist id="categorias-disponibles">
+  @for (cat of categoriasDisponibles; track $index) {
+    <option [value]="cat.nombre"></option>
+  }
+</datalist>
+
 <div class="controles-contenedor">
   <div class="control-item">
-    <label for="calendario">Fecha del Póster:</label>
+    <label for="calendario">Fecha base del rol:</label>
     <input 
       type="date" 
       id="calendario" 
       [(ngModel)]="fechaSeleccionada"
+      (change)="recalcularFechas()"
     >
   </div>
 </div>
@@ -61,6 +73,140 @@
     </div>
   </div>
 
+  <section class="editor-panel" *ngIf="rolCompletoGemini">
+    <div class="editor-head">
+      <div>
+        <h3>✏️ Editar resultados — {{ diaSemana }} · Cancha {{ numeroCampo }}</h3>
+        <p class="editor-hint editor-fecha">
+          Fecha calculada: {{ fechaDelDiaSeleccionado || '—' }}
+        </p>
+      </div>
+      <div class="editor-actions">
+        <button type="button" class="btn-add" (click)="calcularFechasYJornadas()">
+          🔁 Calcular fechas y jornadas
+        </button>
+        <button type="button" class="btn-add" (click)="agregarPartido()">+ Agregar partido</button>
+      </div>
+    </div>
+
+    <p class="editor-hint">
+      Corrige errores de lectura o escribe equipos nuevos. Si el equipo no está registrado, puedes
+      dejar su ID vacío o usar un ID provisional, por ejemplo 99999: el partido se guardará, pero
+      para crear el partido oficial necesitarás el ID real. Si cambias la categoría manualmente,
+      se conserva aunque cambies el equipo; borra categoría e ID de categoría para volver al
+      cálculo automático. La jornada se calcula automáticamente, pero puedes editarla; usa 0 para
+      prácticas que no van al backend. Si borras una jornada editada, se volverá a calcular al
+      guardar.
+    </p>
+
+    <div class="editor-scroll" *ngIf="editorPartidos.length > 0; else sinPartidos">
+      <table class="editor-tabla">
+        <thead>
+          <tr>
+            <th>Hora</th>
+            <th>Jornada</th>
+            <th>Categoría</th>
+            <th>ID Cat.</th>
+            <th>Local</th>
+            <th>ID Local</th>
+            <th>Visitante</th>
+            <th>ID Visit.</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let partido of editorPartidos; let i = index">
+            <td>
+              <input class="editor-input" [(ngModel)]="partido.horario" placeholder="7:20pm">
+            </td>
+            <td>
+              <input
+                class="editor-input id-input"
+                type="number"
+                min="0"
+                [(ngModel)]="partido.jornada"
+                (ngModelChange)="marcarJornadaManual(partido)"
+                placeholder="0"
+              >
+            </td>
+            <td>
+              <input
+                class="editor-input"
+                list="categorias-disponibles"
+                [(ngModel)]="partido.categoria"
+                (change)="resolverCategoriaPorNombre(partido)"
+                placeholder="sub 16"
+              >
+            </td>
+            <td>
+              <input
+                class="editor-input id-input"
+                type="number"
+                min="1"
+                [(ngModel)]="partido.categoria_id"
+                (change)="resolverCategoriaPorId(partido)"
+              >
+            </td>
+            <td>
+              <input
+                class="editor-input"
+                list="equipos-disponibles"
+                [(ngModel)]="partido.local"
+                (change)="resolverEquipoPorNombre(partido, 'local')"
+                placeholder="Equipo local"
+              >
+            </td>
+            <td>
+              <input
+                class="editor-input id-input"
+                type="number"
+                min="1"
+                [(ngModel)]="partido.localId"
+                (change)="resolverEquipoPorId(partido, 'local')"
+              >
+            </td>
+            <td>
+              <input
+                class="editor-input"
+                list="equipos-disponibles"
+                [(ngModel)]="partido.visitante"
+                (change)="resolverEquipoPorNombre(partido, 'visitante')"
+                placeholder="Equipo visitante"
+              >
+            </td>
+            <td>
+              <input
+                class="editor-input id-input"
+                type="number"
+                min="1"
+                [(ngModel)]="partido.visitanteId"
+                (change)="resolverEquipoPorId(partido, 'visitante')"
+              >
+            </td>
+            <td>
+              <button type="button" class="btn-delete" (click)="eliminarPartido(i)" title="Eliminar">×</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ng-template #sinPartidos>
+      <p class="editor-empty">No hay partidos para este día y cancha.</p>
+    </ng-template>
+
+    <div class="editor-warnings" *ngIf="advertenciasEditor.length > 0">
+      <strong>⚠ Revisar antes de usar en papeletas:</strong>
+      <ul>
+        <li *ngFor="let aviso of advertenciasEditor">{{ aviso }}</li>
+      </ul>
+    </div>
+
+    <button type="button" class="btn-save-editor" (click)="guardarCambiosEditor()">
+      💾 Guardar cambios del rol
+    </button>
+  </section>
+
   <div id="posterAguigol" class="flyer-poster">
     
     <img 
@@ -81,7 +227,7 @@
       @for (juego of listaPartidos; track $index) {
         <app-filaroll 
         [partido]="juego"
-      [fechaRol]="transformarFecha(fechaSeleccionada)">
+      [fechaRol]="transformarFecha(fechaDelDiaSeleccionado)">
         
 
 

@@ -34,6 +34,7 @@ import { VernewplayerStadisticsComponent } from './pages/playerStadistics/vernew
 import { RollvisualComponent } from './components/rollvisual/rollvisual.component';
 import { RegistrosAguigolComponent } from './pages/registrosAguigol/registros-aguigol/registros-aguigol.component';
 import { RegistrosEquipoComponent } from './pages/registros-equipo/registros-equipo.component';
+import { PapeletasDiariasComponent } from './pages/papeletas-diarias/papeletas-diarias.component';
 
 export const routes: Routes = [
   { path: '', component: HomeComponent }, // Nueva página "Jugadores"
@@ -93,6 +94,8 @@ export const routes: Routes = [
 },
      { path: 'AGUIGOL/registros', component: RegistrosAguigolComponent },
           { path: ':liga/registroImprimir', component: RegistrosEquipoComponent },
+
+  { path: ':liga/papeletas', component: PapeletasDiariasComponent, canActivate: [authGuard] },
 
   { path: ':liga/:Categoria', component: MenuCategoriaComponent },
 

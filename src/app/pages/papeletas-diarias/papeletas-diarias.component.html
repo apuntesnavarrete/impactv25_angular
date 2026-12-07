@@ -1,0 +1,465 @@
+<div class="papeletas-page">
+  <h2>📄 Papeletas diarias — {{ liga | uppercase }}</h2>
+
+  <!-- Contexto del día -->
+  <section class="card">
+    <div class="contexto">
+      <div class="campo">
+        <label>Día del rol</label>
+        <select [ngModel]="diaSeleccionado" (ngModelChange)="onDiaChange($event)">
+          <option *ngFor="let dia of diasDisponibles" [value]="dia">{{ dia }}</option>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label>Fecha del día</label>
+        <input type="date" [(ngModel)]="fechaSeleccionada" (ngModelChange)="aplicarFechaATodos()">
+      </div>
+
+      <div class="resumen">
+        <strong>{{ revision.length }}</strong> partido(s) listo(s)
+        <span *ngIf="partidosPendientes.length > 0">
+          · {{ partidosPendientes.length }} pendiente(s)
+        </span>
+        <span *ngIf="cargandoContexto"> · calculando jornadas…</span>
+      </div>
+    </div>
+
+    <p *ngIf="diasDisponibles.length === 0" class="aviso">
+      No hay un rol de juegos guardado. Genera primero el rol del día en la sección Roll.
+    </p>
+
+    <div *ngIf="partidosPendientes.length > 0" class="aviso error">
+      <strong>{{ partidosPendientes.length }} partido(s) pendientes de IDs de equipo.</strong>
+      Corrige los IDs para poder usarlos en papeletas. Si el equipo no está registrado en el torneo,
+      agrégalo primero.
+
+      <div class="pendientes-acciones">
+        <button type="button" (click)="recargarEquiposYPendientes()" [disabled]="cargandoContexto">
+          🔄 Recargar equipos
+        </button>
+      </div>
+
+      <div class="tabla-scroll">
+        <table class="tabla tabla-pendientes">
+          <thead>
+            <tr>
+              <th>Cancha / Hora</th>
+              <th>Partido</th>
+              <th>Categoría</th>
+              <th>ID local</th>
+              <th>ID visitante</th>
+              <th>ID categoría</th>
+              <th>Motivo</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let pend of partidosPendientes">
+              <td>{{ pend.cancha }}<br><small>{{ pend.horario }}</small></td>
+              <td>
+                {{ pend.local || 'Equipo local' }} <strong>vs</strong>
+                {{ pend.visitante || 'Equipo visitante' }}
+              </td>
+              <td>{{ pend.categoria || '—' }}</td>
+              <td>
+                <input
+                  type="number"
+                  min="1"
+                  class="mini"
+                  [(ngModel)]="pend.localId"
+                  [attr.list]="'equipos-cat-' + (pend.categoriaId || '')"
+                  placeholder="ID local"
+                >
+              </td>
+              <td>
+                <input
+                  type="number"
+                  min="1"
+                  class="mini"
+                  [(ngModel)]="pend.visitanteId"
+                  [attr.list]="'equipos-cat-' + (pend.categoriaId || '')"
+                  placeholder="ID visit."
+                >
+              </td>
+              <td>
+                <input type="number" min="1" class="mini" [(ngModel)]="pend.categoriaId" placeholder="ID cat.">
+              </td>
+              <td><small>{{ pend.motivos.join(' · ') }}</small></td>
+              <td>
+                <button type="button" (click)="irAEquiposDelTorneo(pend)" [disabled]="!pend.categoria">
+                  Equipos del torneo
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="acciones">
+        <button
+          class="primario"
+          type="button"
+          (click)="guardarIdsPendientes()"
+          [disabled]="cargandoContexto"
+        >
+          💾 Guardar IDs y recargar
+        </button>
+      </div>
+    </div>
+
+    <datalist *ngFor="let entry of equiposPorCategoria | keyvalue" [id]="'equipos-cat-' + entry.key">
+      <option *ngFor="let equipo of entry.value" [value]="equipo.id">{{ equipo.nombre }}</option>
+    </datalist>
+  </section>
+
+  <!-- Stepper -->
+  <div class="stepper" *ngIf="revision.length > 0">
+    <span [class.activo]="paso === 1" [class.hecho]="paso > 1">1. Papeletas</span>
+    <span [class.activo]="paso === 2" [class.hecho]="paso > 2">2. Resultados</span>
+    <span [class.activo]="paso === 3">3. Asistencias</span>
+  </div>
+
+  <!-- PASO 1 -->
+  <section class="card" *ngIf="paso === 1 && revision.length > 0">
+    <h3>1. Sube las papeletas del día</h3>
+    <p class="hint">
+      Puedes subir todas las imágenes a la vez: se asignan en orden a los partidos. Ajusta con el
+      selector si alguna no coincide. La lectura de jugadores es opcional: si falla, igual puedes
+      continuar y guardar el resultado manualmente.
+    </p>
+
+    <input type="file" multiple accept="image/*" (change)="onArchivosSeleccionados($event)">
+
+    <div class="acciones">
+      <button class="primario" (click)="procesarPapeletas()" [disabled]="procesando || !hayPapeletas">
+        {{ procesando ? 'Procesando…' : '⚡ Procesar con IA' }}
+      </button>
+      <button (click)="continuarAResultados()" [disabled]="procesando">
+        Continuar a resultados →
+      </button>
+      <span *ngIf="procesando" class="hint">Procesando {{ progresoProcesado }}/{{ totalProcesar }}</span>
+    </div>
+
+    <div class="tabla-scroll">
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th>Cancha / Hora</th>
+            <th>Categoría</th>
+            <th>Partido</th>
+            <th>Jornada</th>
+            <th>Papeleta</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of revision">
+            <td>{{ p.cancha }}<br><small>{{ p.horario }}</small></td>
+            <td>{{ p.categoria }}</td>
+            <td>{{ p.local }} <strong>vs</strong> {{ p.visitante }}</td>
+            <td>
+              <input type="number" min="0" class="mini" [(ngModel)]="p.matchday" (ngModelChange)="onMatchdayChange(p)">
+            </td>
+            <td>
+              <div class="papeleta-celda">
+                <img *ngIf="imagenPorId(p.imagenId)?.previewUrl" [src]="imagenPorId(p.imagenId)?.previewUrl" alt="papeleta">
+                <select [ngModel]="p.imagenId" (ngModelChange)="asignarImagen(p, $event)">
+                  <option [ngValue]="null">— Sin papeleta —</option>
+                  <option *ngFor="let img of imagenes" [ngValue]="img.id">{{ img.nombre }}</option>
+                </select>
+              </div>
+            </td>
+            <td>
+              <span *ngIf="p.procesando" class="badge info">Procesando…</span>
+              <span *ngIf="p.procesado" class="badge ok">Listo</span>
+              <span *ngIf="p.esPractica" class="badge warn">Práctica</span>
+              <span *ngIf="p.advertenciaJugadores" class="badge warn" [title]="p.advertenciaJugadores">Aviso jugadores</span>
+              <span *ngIf="p.errorJugadores" class="badge error" [title]="p.errorJugadores">Error jugadores</span>
+              <span *ngIf="!p.procesado && !p.procesando && !p.errorJugadores" class="badge">
+                {{ p.imagenId == null ? 'Sin papeleta' : 'Pendiente' }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- PASO 2 -->
+  <section class="card" *ngIf="paso === 2">
+    <h3>2. Revisa y autoriza los resultados</h3>
+    <p class="hint">
+      Revisa y completa todos los marcadores, incluso los partidos sin papeleta o con error de
+      jugadores. Al autorizar, se crearán los partidos en el backend. Los partidos marcados como
+      <strong>existente</strong> no se duplican. Los partidos con <strong>jornada 0</strong> se
+      imprimen en Registros pero no se envían al backend.
+    </p>
+
+    <div class="tabla-scroll">
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th>Categoría</th>
+            <th>Partido</th>
+            <th>Goles</th>
+            <th>Desempate</th>
+            <th>Fecha</th>
+            <th>Jornada</th>
+            <th>Puntos</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of revision">
+            <td>{{ p.categoria }}<br><small>{{ p.cancha }} · {{ p.horario }}</small></td>
+            <td>{{ p.local }} vs {{ p.visitante }}</td>
+            <td class="goles">
+              <input type="number" min="0" class="mini" [(ngModel)]="p.golesLocal" (ngModelChange)="onGolesManualChange(p)">
+              <span>–</span>
+              <input type="number" min="0" class="mini" [(ngModel)]="p.golesVisitante" (ngModelChange)="onGolesManualChange(p)">
+            </td>
+            <td>
+              <select *ngIf="!p.esPractica && p.estado === 'nuevo' && p.golesLocal === p.golesVisitante"
+                      [(ngModel)]="p.ganadorDesempate" (ngModelChange)="recalcularPuntos(p)">
+                <option [ngValue]="null">Elegir…</option>
+                <option value="local">{{ p.local }}</option>
+                <option value="visitante">{{ p.visitante }}</option>
+              </select>
+              <span *ngIf="p.golesLocal !== p.golesVisitante" class="muted">—</span>
+            </td>
+            <td><input type="date" [(ngModel)]="p.fecha"></td>
+            <td><input type="number" min="0" class="mini" [(ngModel)]="p.matchday" (ngModelChange)="onMatchdayChange(p)"></td>
+            <td>
+              <strong>{{ p.puntosLocal }}</strong> / <strong>{{ p.puntosVisitan }}</strong>
+            </td>
+            <td>
+              <span *ngIf="p.error" class="badge error">{{ p.error }}</span>
+              <span *ngIf="p.esPractica" class="badge warn">Práctica · no se envía</span>
+              <span *ngIf="!p.esPractica && p.estado === 'nuevo'" class="badge ok">Nuevo</span>
+              <span *ngIf="!p.esPractica && p.estado === 'existente'" class="badge warn">Existente #{{ p.matchExistenteId }}</span>
+              <span *ngIf="p.matchCreadoId != null && p.estado !== 'existente'" class="badge ok">Autorizado #{{ p.matchCreadoId }}</span>
+              <span *ngIf="p.procesado && !p.advertenciaJugadores" class="badge ok">Jugadores cargados</span>
+              <span *ngIf="p.advertenciaJugadores" class="badge warn" [title]="p.advertenciaJugadores">Jugadores con aviso</span>
+              <span *ngIf="!p.procesado && p.errorJugadores" class="badge warn">Jugadores con error</span>
+              <span *ngIf="!p.procesado && !p.errorJugadores" class="badge">Sin procesar jugadores</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="discrepancias" *ngFor="let p of revision">
+      <p *ngIf="p.advertenciaJugadores" class="aviso">{{ p.advertenciaJugadores }}</p>
+      <p *ngIf="p.errorJugadores" class="aviso error">{{ p.errorJugadores }}</p>
+      <ng-container *ngIf="p.discrepancias.length > 0">
+        <strong>⚠ {{ p.local }} vs {{ p.visitante }}:</strong>
+        <ul>
+          <li *ngFor="let d of p.discrepancias">{{ d }}</li>
+        </ul>
+      </ng-container>
+      <label *ngIf="p.estado === 'existente'" class="usar-existente">
+        <input type="checkbox" [(ngModel)]="p.usarExistente"> Usar este partido existente para guardar asistencias
+      </label>
+    </div>
+
+    <div class="acciones">
+      <button (click)="volverAPaso1()" [disabled]="autorizando">← Volver</button>
+      <button *ngIf="puedeContinuarSinAutorizar" (click)="continuarAAsistencias()" [disabled]="autorizando">
+        Continuar a asistencias →
+      </button>
+      <button class="primario" (click)="autorizarResultados()" [disabled]="autorizando">
+        {{ autorizando ? 'Autorizando…' : '✅ Autorizar resultados' }}
+      </button>
+    </div>
+  </section>
+
+  <!-- PASO 3 -->
+  <section class="card" *ngIf="paso === 3">
+    <h3>3. Revisa y guarda las asistencias</h3>
+    <p class="hint">
+      Las asistencias y goles se autollenan con la IA cuando está disponible. El guardado detallado
+      se hace en el editor del partido: ábrelo para revisar y guardar por equipo. Si prefieres,
+      puedes guardar todo de golpe con los datos actuales.
+    </p>
+
+    <p *ngIf="partidosConMatch.length === 0" class="aviso">
+      No hay partidos autorizados con id válido. Vuelve al paso anterior y revisa los errores.
+    </p>
+
+    <div class="match-block" *ngFor="let p of partidosConMatch">
+      <div class="match-head">
+        <div>
+          <strong>{{ p.categoria }}</strong> · {{ p.cancha }} · {{ p.horario }}
+          <div>{{ p.local }} <strong>{{ p.golesLocal }} – {{ p.golesVisitante }}</strong> {{ p.visitante }}</div>
+          <small>Partido #{{ p.matchCreadoId }} · Jornada {{ p.matchday }} · {{ p.fecha }}</small>
+        </div>
+        <span *ngIf="p.guardadoAsistencia" class="badge ok">Guardado</span>
+        <span *ngIf="p.error" class="badge error">{{ p.error }}</span>
+      </div>
+
+      <p *ngIf="p.advertenciaJugadores" class="aviso">{{ p.advertenciaJugadores }}</p>
+      <p *ngIf="p.errorJugadores" class="aviso error">{{ p.errorJugadores }}</p>
+      <p *ngIf="cargandoJugadoresPaso3" class="hint">Cargando jugadores y datos guardados…</p>
+      <p
+        *ngIf="!cargandoJugadoresPaso3 && p.asistenciaLocal.length === 0 && p.asistenciaVisitante.length === 0"
+        class="aviso"
+      >
+        No se cargaron jugadores para este partido. El resultado ya está guardado; vuelve a
+        papeletas si quieres intentar procesarlo de nuevo.
+      </p>
+      <p
+        *ngIf="(p.asistenciaLocal.length > 0 || p.asistenciaVisitante.length > 0) && contarAsistentes(p.asistenciaLocal) + contarAsistentes(p.asistenciaVisitante) === 0"
+        class="aviso error"
+      >
+        No hay jugadores marcados como asistentes. Marca los jugadores que asistieron o abre el
+        editor completo.
+      </p>
+
+      <div class="equipos">
+        <section class="equipo">
+          <h4>{{ p.local }}</h4>
+          <ul class="jugadores" *ngIf="p.asistenciaLocal.length > 0">
+            <li
+              *ngFor="let j of p.asistenciaLocal"
+              [class.prellenado]="j.prellenado && j.asistio && !j.yaRegistrado"
+              [class.registrado]="j.yaRegistrado"
+            >
+              <label>
+                <input
+                  type="checkbox"
+                  [(ngModel)]="j.asistio"
+                  [ngModelOptions]="{ standalone: true }"
+                  [disabled]="!!j.yaRegistrado"
+                >
+                <span class="dorsal">{{ j.dorsal || '—' }}</span>
+                <span class="nombre">{{ j.nombre }}</span>
+              </label>
+              <div class="jugador-acciones">
+                <span class="badge ok" *ngIf="j.yaRegistrado">Registrado</span>
+                <span class="badge warn" *ngIf="j.prellenado && j.asistio && !j.yaRegistrado">Prellenado</span>
+                <input
+                  type="number"
+                  min="0"
+                  class="goles-input"
+                  placeholder="Goles"
+                  [(ngModel)]="j.goles"
+                  [ngModelOptions]="{ standalone: true }"
+                  [disabled]="!!j.yaRegistrado"
+                >
+              </div>
+            </li>
+          </ul>
+          <p *ngIf="p.asistenciaLocal.length === 0" class="hint">Sin jugadores cargados.</p>
+          <p class="suma">
+            {{ contarAsistentes(p.asistenciaLocal) }} presente(s) ·
+            {{ sumarGoles(p.asistenciaLocal) }} gol(es)
+          </p>
+          <p class="suma" [class.error]="sumarGoles(p.asistenciaLocal) !== p.golesLocal">
+            Marcador: {{ p.golesLocal }}
+          </p>
+        </section>
+
+        <section class="equipo">
+          <h4>{{ p.visitante }}</h4>
+          <ul class="jugadores" *ngIf="p.asistenciaVisitante.length > 0">
+            <li
+              *ngFor="let j of p.asistenciaVisitante"
+              [class.prellenado]="j.prellenado && j.asistio && !j.yaRegistrado"
+              [class.registrado]="j.yaRegistrado"
+            >
+              <label>
+                <input
+                  type="checkbox"
+                  [(ngModel)]="j.asistio"
+                  [ngModelOptions]="{ standalone: true }"
+                  [disabled]="!!j.yaRegistrado"
+                >
+                <span class="dorsal">{{ j.dorsal || '—' }}</span>
+                <span class="nombre">{{ j.nombre }}</span>
+              </label>
+              <div class="jugador-acciones">
+                <span class="badge ok" *ngIf="j.yaRegistrado">Registrado</span>
+                <span class="badge warn" *ngIf="j.prellenado && j.asistio && !j.yaRegistrado">Prellenado</span>
+                <input
+                  type="number"
+                  min="0"
+                  class="goles-input"
+                  placeholder="Goles"
+                  [(ngModel)]="j.goles"
+                  [ngModelOptions]="{ standalone: true }"
+                  [disabled]="!!j.yaRegistrado"
+                >
+              </div>
+            </li>
+          </ul>
+          <p *ngIf="p.asistenciaVisitante.length === 0" class="hint">Sin jugadores cargados.</p>
+          <p class="suma">
+            {{ contarAsistentes(p.asistenciaVisitante) }} presente(s) ·
+            {{ sumarGoles(p.asistenciaVisitante) }} gol(es)
+          </p>
+          <p class="suma" [class.error]="sumarGoles(p.asistenciaVisitante) !== p.golesVisitante">
+            Marcador: {{ p.golesVisitante }}
+          </p>
+        </section>
+      </div>
+
+      <div class="discrepancias" *ngIf="p.discrepancias.length > 0">
+        <strong>⚠ Discrepancias:</strong>
+        <ul>
+          <li *ngFor="let d of p.discrepancias">{{ d }}</li>
+        </ul>
+      </div>
+
+      <p class="diagnostico" *ngIf="p.diagnosticoIA">
+        Diagnóstico IA: torneo #{{ p.diagnosticoIA.torneoId }} ·
+        {{ p.diagnosticoIA.localNombre }} ({{ p.diagnosticoIA.rosterLocal }} jugadores) vs
+        {{ p.diagnosticoIA.visitanteNombre }} ({{ p.diagnosticoIA.rosterVisitante }}) ·
+        IA devolvió {{ p.diagnosticoIA.iaLocal }}/{{ p.diagnosticoIA.iaVisitante }} ·
+        coincidencias {{ p.diagnosticoIA.coincidenciasLocal }}/{{ p.diagnosticoIA.coincidenciasVisitante }}
+        <span *ngIf="p.diagnosticoIA.desdePartido"> · contexto del partido</span>
+      </p>
+
+      <div class="acciones-partido">
+        <input
+          #inputReprocesar
+          type="file"
+          accept="image/*"
+          hidden
+          (change)="reprocesarPapeletaConIA(p, $event)"
+        >
+        <button
+          type="button"
+          (click)="inputReprocesar.click()"
+          [disabled]="p.procesando || p.matchCreadoId == null"
+        >
+          {{ p.procesando ? 'Procesando…' : '📷 Reprocesar papeleta con IA' }}
+        </button>
+        <button
+          class="primario"
+          type="button"
+          (click)="abrirEditorPartido(p)"
+          [disabled]="p.matchCreadoId == null"
+        >
+          Abrir editor completo
+        </button>
+      </div>
+    </div>
+
+    <p class="hint">
+      El guardado masivo es un atajo; si falla un partido, abre su editor para guardarlo por equipo.
+    </p>
+
+    <div class="acciones">
+      <button (click)="volverAPaso1()" [disabled]="guardandoAsistencias">← Volver a papeletas</button>
+      <button (click)="paso = 2" [disabled]="guardandoAsistencias">← Volver a resultados</button>
+      <button
+        class="primario"
+        (click)="guardarAsistencias()"
+        [disabled]="guardandoAsistencias || cargandoJugadoresPaso3 || partidosConMatch.length === 0"
+      >
+        {{ guardandoAsistencias ? 'Guardando…' : '💾 Guardar todo de golpe' }}
+      </button>
+    </div>
+  </section>
+</div>

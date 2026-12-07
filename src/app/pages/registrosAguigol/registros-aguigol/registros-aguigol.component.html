@@ -27,6 +27,11 @@
     <header class="top-cedula">
       <div class="info-principal">
         <h2>AGUIGOL --- {{ partido.campo }} --- {{ partido.categoria | uppercase }} --- {{ partido.hora }} --- {{ diaSeleccionado }}</h2>
+        <p class="meta-partido">
+          Jornada {{ partido.jornada }}<span *ngIf="partido.esPractica"> (PRÁCTICA)</span>
+          <span *ngIf="partido.fecha"> · {{ formatearFecha(partido.fecha) }}</span>
+          <span *ngIf="!partido.fecha"> · Fecha por definir</span>
+        </p>
       </div>
       <div class="rivales-titulo">
         <strong>Arbitro _______________________ Crono________________</strong>

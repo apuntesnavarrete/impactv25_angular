@@ -159,3 +159,159 @@ font-family: "Trebuchet MS", Helvetica, sans-serif;
 .btn-update:hover {
   background-color: #218838;
 }
+
+/* ============================== Editor del rol ============================== */
+
+.editor-panel {
+  margin: 20px 0;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #dbe3ea;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+.editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.editor-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #0f172a;
+}
+
+.editor-hint {
+  margin: 0 0 12px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.editor-fecha {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+.editor-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.editor-scroll {
+  overflow-x: auto;
+}
+
+.editor-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.editor-tabla th {
+  text-align: left;
+  padding: 6px;
+  background: #f1f5f9;
+  color: #334155;
+  white-space: nowrap;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.editor-tabla td {
+  padding: 5px 6px;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+
+.editor-input {
+  width: 100%;
+  min-width: 100px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.editor-input:focus {
+  outline: 2px solid #93c5fd;
+  border-color: #3b82f6;
+}
+
+.id-input {
+  min-width: 72px;
+  max-width: 90px;
+}
+
+.btn-add,
+.btn-save-editor {
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.btn-add {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.btn-add:hover {
+  background: #bfdbfe;
+}
+
+.btn-save-editor {
+  margin-top: 12px;
+  background: #16a34a;
+  color: #ffffff;
+  width: 100%;
+}
+
+.btn-save-editor:hover {
+  background: #15803d;
+}
+
+.btn-delete {
+  border: none;
+  background: #fee2e2;
+  color: #b91c1c;
+  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.btn-delete:hover {
+  background: #fecaca;
+}
+
+.editor-empty {
+  margin: 8px 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.editor-warnings {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  color: #92400e;
+  font-size: 13px;
+}
+
+.editor-warnings ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}

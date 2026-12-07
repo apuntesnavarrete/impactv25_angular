@@ -45,8 +45,28 @@ export class GeminiService {
     );
   }
 
+  private extraerJsonRespuesta(texto: string): any {
+    const limpio = String(texto ?? '').replace(/```json|```/gi, '').trim();
+    try {
+      return JSON.parse(limpio);
+    } catch (error) {
+      const inicio = limpio.indexOf('{');
+      const fin = limpio.lastIndexOf('}');
+      if (inicio >= 0 && fin > inicio) {
+        return JSON.parse(limpio.slice(inicio, fin + 1));
+      }
+      throw error;
+    }
+  }
+
 async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<any> {
-  const model = this.ai.getGenerativeModel({ model: "gemini-2.5-flash" });
+  const model = this.ai.getGenerativeModel({
+    model: "gemini-2.5-flash",
+    generationConfig: {
+      responseMimeType: "application/json",
+      temperature: 0.1
+    }
+  });
   const imagenData = await this.fileToGenerativePart(imagenFile);
 
   // Payload compacto: arrays [id, dorsal, nombre] para no repetir claves por jugador
@@ -78,7 +98,8 @@ async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<
     1. Determina la asistencia para cada equipo (${baseDatosOficial.nombreLocal} y ${baseDatosOficial.nombreVisitante}) usando las reglas del formato detectado.
     2. Asigna la asistencia ("asistio": true/false) mapeando los jugadores encontrados con sus respectivos IDs de la lista oficial (rosterLocal y rosterVisitante).
     3. Cuenta los goles anotados por cada jugador según la cuadrícula o sección de goles en la cédula. Relaciona los dorsales anotados en la cuadrícula de goles con los IDs de los jugadores.
-    4. Identifica errores humanos comunes del árbitro: por ejemplo, si en la tabla de goles anotó un número de ID del sistema en lugar de un número de dorsal válido, si anotó un dorsal que no existe en el roster, o marcas confusas. Agrega estos detalles en el arreglo de "discrepancias".
+    4. Para cada jugador del roster devuelve una entrada usando el "id" EXACTO del roster. Nunca uses el dorsal como "id". Incluye también "dorsal" y "nombre" tal como aparecen en el roster para permitir verificar la coincidencia.
+    5. Identifica errores humanos comunes del árbitro: por ejemplo, si en la tabla de goles anotó un número de ID del sistema en lugar de un número de dorsal válido, si anotó un dorsal que no existe en el roster, o marcas confusas. Agrega estos detalles en el arreglo de "discrepancias".
 
     Devuelve ESTRICTAMENTE un objeto JSON con el siguiente formato, sin texto extra, código markdown o saludos fuera del JSON:
     {
@@ -86,10 +107,10 @@ async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<
       "discrepanciasVisitante": ["Errores específicos del equipo visitante"],
       "discrepanciasGenerales": ["Errores del partido en general, si los hay"],
       "jugadoresLocal": [
-        { "id": 123, "asistio": true, "goles": 2 }
+        { "id": 123, "dorsal": 10, "nombre": "Nombre del jugador", "asistio": true, "goles": 2 }
       ],
       "jugadoresVisitante": [
-        { "id": 456, "asistio": false, "goles": 0 }
+        { "id": 456, "dorsal": 7, "nombre": "Nombre del jugador", "asistio": false, "goles": 0 }
       ]
     }
   `;
@@ -98,8 +119,7 @@ async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<
 
   // 1. Limpiar y parsear el JSON de la IA
   const textoRespuesta = result.response.text();
-  const jsonLimpio = textoRespuesta.replace(/```json|```/g, '').trim();
-  const datosEstructurados = JSON.parse(jsonLimpio);
+  const datosEstructurados = this.extraerJsonRespuesta(textoRespuesta);
 
   // 2. Extraer metadatos de tokens y de tamaño
   const metadatosTokens = result.response.usageMetadata;
@@ -193,20 +213,26 @@ async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<
     const model = this.ai.getGenerativeModel({ model: "gemini-2.5-flash" });
     const imagenData = await this.fileToGenerativePart(imagenFile);
 
-  // Payload compacto: [id_equipo, nombreEquipo, categoria]. El logo se resuelve en el cliente.
-  const catalogoCompacto = (listaEquiposLogos || []).map((e: any) => [e.id_equipo, e.nombreEquipo, e.categoria]);
+  // Payload compacto: [id_equipo, nombreEquipo, categoria, id_categoria]. El logo se resuelve en el cliente.
+  const catalogoCompacto = (listaEquiposLogos || []).map((e: any) => [
+    e.id_equipo,
+    e.nombreEquipo,
+    e.categoria,
+    e.id_categoria
+  ]);
 
   const prompt = `
       Eres un asistente experto en digitalización de datos para ligas de fútbol. 
       Tu tarea es leer una imagen manuscrita con el rol de juegos de la semana (dividido por días, canchas y horarios) y generar un JSON limpio y estructurado.
 
-      Para garantizar la precisión de los datos, DEBES mapear y validar cada equipo que encuentres en la imagen usando la siguiente lista de referencia oficial. Cada equipo viene como [id_equipo, nombreEquipo, categoria]:
+      Para garantizar la precisión de los datos, DEBES mapear y validar cada equipo que encuentres en la imagen usando la siguiente lista de referencia oficial. Cada equipo viene como [id_equipo, nombreEquipo, categoria, id_categoria]:
       ${JSON.stringify(catalogoCompacto)}
 
       REGLAS DE PROCESAMIENTO Y MAPEADO:
       1. ANALIZAR ESTRUCTURA VIRTUAL: Identifica los días (Lunes, Martes, Miércoles, Jueves, Viernes, etc.), las canchas (Cancha 1, Cancha 2) y los horarios de cada partido.
-      2. MAPEO DE EQUIPOS: Busca los nombres manuscritos en la lista oficial. Reemplázalos por el nombre exacto y OBLIGATORIAMENTE incluye su "id_equipo".
-      3. TRADUCCIÓN DE CATEGORÍAS: Convierte la categoría leída de la imagen al formato simplificado del cliente:
+      2. MAPEO DE EQUIPOS: Busca los nombres manuscritos en la lista oficial. Reemplázalos por el nombre exacto y OBLIGATORIAMENTE incluye su "id_equipo" como "localId" o "visitanteId".
+      3. CATEGORÍA_ID: Usa el cuarto valor (id_categoria) del equipo local como "categoria_id". NUNCA inventes este valor; si el equipo no está en la lista, deja "categoria_id" como null.
+      4. TRADUCCIÓN DE CATEGORÍAS: Convierte la categoría leída de la imagen al formato simplificado del cliente:
          - "sub 16", "sub 19", "libre" , "mixto", "femenil".
 
       ESTRUCTURA DEL JSON REQUERIDA (INCLUYENDO IDs):
@@ -217,7 +243,7 @@ async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<
           "Cancha 1": [
             {
               "categoria": "sub 16",
-              "categoria_id": "id de la categoria",
+              "categoria_id": "id_categoria del equipo local (cuarto valor del catálogo)",
               "local": "NombreExacto",
               "localId": "id_del_equipo_aqui",
               "visitante": "NombreExacto",
@@ -234,7 +260,6 @@ async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<
 
     const result = await model.generateContent([prompt, imagenData]);
     const textoRespuesta = result.response.text();
-    const jsonLimpio = textoRespuesta.replace(/```json|```/g, '').trim();
 
     const metricas = this.construirMetricas(prompt, textoRespuesta);
     if (imagenData?.inlineData?.data) {
@@ -243,6 +268,6 @@ async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<
     }
     this.logMetricas('rol', metricas, result.response.usageMetadata);
 
-    return JSON.parse(jsonLimpio);
+    return this.extraerJsonRespuesta(textoRespuesta);
   }
 }

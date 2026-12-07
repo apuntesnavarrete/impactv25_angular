@@ -12,7 +12,9 @@ interface Jugador {
 }
 
 interface PartidoAguigol {
-  numeroJornada: number;
+  jornada: number;
+  fecha: string;
+  esPractica: boolean;
   categoria: string;
   local: string;
   visitante: string;
@@ -60,7 +62,9 @@ export class RegistrosAguigolComponent implements OnInit {
     const rawData = localStorage.getItem('rol_juegos_aguigol');
     if (rawData) {
       this.conversorRolJuegos = JSON.parse(rawData);
-      this.diasDisponibles = Object.keys(this.conversorRolJuegos);
+      this.diasDisponibles = Object.keys(this.conversorRolJuegos).filter(
+        (clave) => !clave.startsWith('_')
+      );
       
       // Seleccionar por defecto el primer día si existe
       if (this.diasDisponibles.length > 0) {
@@ -144,8 +148,20 @@ consultarEnfrentamientosYRosters() {
   const datosLocalServidor = resultados[index].localJugadores;
   const datosVisitanteServidor = resultados[index].visitanteJugadores;
 
+  const jornadaValor = partido?.jornada;
+  const tieneJornada =
+    jornadaValor !== null &&
+    jornadaValor !== undefined &&
+    jornadaValor !== '' &&
+    Number.isInteger(Number(jornadaValor)) &&
+    Number(jornadaValor) >= 0;
+  const jornada = tieneJornada ? Number(jornadaValor) : 1;
+  const fecha = typeof partido?.fecha === 'string' ? partido.fecha : '';
+
   return {
-    numeroJornada: 1, 
+    jornada,
+    fecha,
+    esPractica: tieneJornada && jornada === 0,
     categoria: partido.categoria,
     local: partido.local,
     visitante: partido.visitante,
@@ -173,6 +189,13 @@ consultarEnfrentamientosYRosters() {
   });
 }
 
+
+  formatearFecha(fecha: string): string {
+    if (!fecha) return '';
+    const [anio, mes, dia] = fecha.split('-');
+    if (!anio || !mes || !dia) return fecha;
+    return `${dia}/${mes}/${anio}`;
+  }
 
   async descargarJornadaCompleta() {
     const elementoHtml = this.jornadaElement.nativeElement;

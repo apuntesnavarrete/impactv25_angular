@@ -1,0 +1,282 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.tabla-general-poster,
+.tabla-general-poster *,
+.tabla-general-poster *::before,
+.tabla-general-poster *::after {
+  box-sizing: border-box;
+}
+
+.tabla-general-poster {
+  position: relative;
+  width: min(1080px, 100%);
+  aspect-ratio: 1 / 1;
+  margin: 16px auto;
+  padding: 4% 5% 3.2%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  font-family: 'Fredoka', 'Arial Black', 'Arial Narrow', sans-serif;
+  color: #1c2b5e;
+  background:
+    radial-gradient(circle at 18% 8%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 38%),
+    radial-gradient(circle at 82% 14%, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0) 34%),
+    linear-gradient(135deg, #eef4fa 0%, #d4dfeb 42%, #b3c4d8 100%);
+  box-shadow: 0 18px 40px rgba(28, 43, 94, 0.18);
+  border-radius: 6px;
+}
+
+.poster-decoracion-puntos {
+  position: absolute;
+  top: 5.4cqw;
+  left: 4.8cqw;
+  width: 11.5cqw;
+  height: 7.5cqw;
+  background-image: radial-gradient(circle, rgba(126, 152, 184, 0.55) 0.22cqw, transparent 0.26cqw);
+  background-size: 2.3cqw 2.3cqw;
+  opacity: 0.95;
+  z-index: 0;
+}
+
+.poster-decoracion-flechas {
+  position: absolute;
+  top: 4.4cqw;
+  right: 5.2cqw;
+  width: 4.2cqw;
+  height: 4.2cqw;
+  fill: none;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  z-index: 0;
+}
+
+.poster-header {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  text-align: center;
+  margin-bottom: 1.6cqw;
+}
+
+.poster-fecha {
+  margin: 0 0 0.6cqw;
+  font-size: 2.7cqw;
+  font-weight: 700;
+  color: #17306b;
+}
+
+.poster-titulo {
+  margin: 0;
+  font-size: 8.6cqw;
+  line-height: 0.95;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #4a4a4a;
+  text-transform: uppercase;
+}
+
+.poster-jornada {
+  margin: 0.6cqw 0 0;
+  font-size: 4.3cqw;
+  font-weight: 800;
+  color: #17306b;
+}
+
+.poster-tabla-wrapper {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+.poster-tabla {
+  width: 100%;
+  height: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border: 0.35cqw solid #f39223;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 2cqw;
+  color: #1c2b5e;
+}
+
+.poster-tabla th,
+.poster-tabla td {
+  padding: 0.38cqw 0.3cqw;
+  border: 1px solid #e9b365;
+  text-align: center;
+  vertical-align: middle;
+  color: #1c2b5e;
+  background: transparent;
+  font-size: inherit;
+  line-height: 1.05;
+}
+
+.poster-tabla thead th {
+  padding: 0.55cqw 0.3cqw;
+  background: #f39223;
+  border-color: #d9821a;
+  color: #17306b;
+  font-size: 2.05cqw;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.poster-tabla tbody tr {
+  background: #f8f2da;
+}
+
+.poster-tabla tbody tr:nth-child(even) {
+  background: #f2e9c7;
+}
+
+.poster-tabla tbody tr:hover {
+  background: #f8f2da;
+  color: #1c2b5e;
+}
+
+.poster-tabla tbody tr:nth-child(even):hover {
+  background: #f2e9c7;
+}
+
+.poster-tabla tbody td {
+  font-weight: 700;
+}
+
+.tabla-general-poster.poster-compacto .poster-tabla {
+  font-size: 1.8cqw;
+}
+
+.tabla-general-poster.poster-compacto .poster-tabla th,
+.tabla-general-poster.poster-compacto .poster-tabla td {
+  padding: 0.28cqw 0.3cqw;
+}
+
+.tabla-general-poster.poster-compacto .poster-tabla thead th {
+  padding: 0.4cqw 0.3cqw;
+  font-size: 1.85cqw;
+}
+
+.tabla-general-poster.poster-compacto .poster-logo-equipo {
+  width: 3cqw;
+  height: 3cqw;
+}
+
+.tabla-general-poster.poster-muy-compacto .poster-tabla {
+  font-size: 1.55cqw;
+}
+
+.tabla-general-poster.poster-muy-compacto .poster-tabla th,
+.tabla-general-poster.poster-muy-compacto .poster-tabla td {
+  padding: 0.2cqw 0.25cqw;
+}
+
+.tabla-general-poster.poster-muy-compacto .poster-tabla thead th {
+  padding: 0.3cqw 0.25cqw;
+  font-size: 1.6cqw;
+}
+
+.tabla-general-poster.poster-muy-compacto .poster-logo-equipo {
+  width: 2.6cqw;
+  height: 2.6cqw;
+}
+
+.poster-tabla th.poster-col-pos,
+.poster-tabla td.poster-col-pos {
+  width: 6%;
+  border-right: 0.3cqw solid #f39223;
+}
+
+.poster-tabla th.poster-col-equipo,
+.poster-tabla td.poster-col-equipo {
+  width: 30%;
+  text-align: left;
+}
+
+.poster-tabla th.poster-col-equipo {
+  padding-left: 1cqw;
+}
+
+.poster-equipo {
+  display: flex;
+  align-items: center;
+  gap: 0.8cqw;
+  padding-left: 0.6cqw;
+  min-width: 0;
+}
+
+.poster-equipo span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.poster-logo-equipo {
+  flex: 0 0 auto;
+  width: 3.4cqw;
+  height: 3.4cqw;
+  object-fit: contain;
+}
+
+.poster-footer {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3.2cqw;
+  padding-top: 1.8cqw;
+}
+
+.poster-footer-marca {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3cqw;
+}
+
+.poster-logo-liga {
+  width: 8.5cqw;
+  max-height: 8.5cqw;
+  object-fit: contain;
+}
+
+.poster-liga {
+  margin: 0;
+  font-size: 1.45cqw;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f39223;
+  text-transform: uppercase;
+}
+
+.poster-footer-texto {
+  text-align: left;
+}
+
+.poster-categoria {
+  margin: 0;
+  font-size: 3.5cqw;
+  font-weight: 900;
+  line-height: 1.05;
+  color: #f39223;
+  text-transform: uppercase;
+}
+
+.poster-cancha {
+  margin: 0;
+  font-size: 3.6cqw;
+  font-weight: 800;
+  line-height: 1.05;
+  color: #17306b;
+}

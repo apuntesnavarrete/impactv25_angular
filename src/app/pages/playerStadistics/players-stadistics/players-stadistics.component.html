@@ -1,3 +1,26 @@
+<div *ngIf="prellenadoDesdePapeletas" class="alert info">
+  Asistencias y goles prellenados desde Papeletas. Revisa y guarda cada equipo.
+</div>
+
+<div *ngIf="discrepanciasPapeletas.length > 0" class="discrepancias-panel discrepancias-local">
+  <div class="discrepancias-header">
+    <h4>Notas de Papeletas</h4>
+    <button
+      type="button"
+      class="discrepancias-copy"
+      (click)="copiarTodasLasDiscrepancias(discrepanciasPapeletas, 'Notas de Papeletas')"
+    >
+      Copiar todas
+    </button>
+  </div>
+  <ul class="discrepancias-list">
+    <li *ngFor="let item of discrepanciasPapeletas; let i = index">
+      <span>• {{ item }}</span>
+      <button type="button" class="discrepancias-delete" (click)="eliminarDiscrepancia(discrepanciasPapeletas, i)">×</button>
+    </li>
+  </ul>
+</div>
+
 <div *ngIf="tokensTotales > 0" class="token-card">
   <div class="token-card-header">
     📊 Consumo de Tokens (Gemini API)
@@ -74,7 +97,17 @@
   <section class="equipo-panel equipo-home">
     <div class="equipo-header">
       <h3>🏠 {{ teamHome?.name || 'Equipo Local' }}</h3>
-      <span class="equipo-score" *ngIf="matchData">{{ matchData.localgoals }}</span>
+      <div class="equipo-header-actions">
+        <button
+          type="button"
+          class="toggle-all-btn"
+          (click)="toggleAsistenciaHome()"
+          [disabled]="countRegistradosHome === rostersTeamHome.length"
+        >
+          {{ todosMarcadosHome ? 'Desmarcar todos' : 'Marcar todos' }}
+        </button>
+        <span class="equipo-score" *ngIf="matchData">{{ matchData.localgoals }}</span>
+      </div>
     </div>
 
     <div *ngIf="discrepanciasLocal.length > 0" class="discrepancias-panel discrepancias-local">
@@ -99,6 +132,7 @@
           class="jugador-card"
           [class.jugador-activo]="jugador.asistio || jugador.goles > 0"
           [class.ya-registrado]="jugador.yaRegistrado"
+          [class.jugador-prellenado]="jugador.prellenado && jugador.asistio && !jugador.yaRegistrado"
         >
           <div class="card-top">
             <label class="asistencia-label">
@@ -111,6 +145,7 @@
               <span>Asistió</span>
             </label>
             <span class="registrado-badge" *ngIf="jugador.yaRegistrado">Registrado</span>
+            <span class="prellenado-badge" *ngIf="jugador.prellenado && jugador.asistio && !jugador.yaRegistrado">Prellenado</span>
           </div>
           <div class="jugador-id">ID {{ jugador.participants.id }}</div>
           <div class="jugador-dorsal">Dorsal {{ jugador.dorsal }}</div>
@@ -148,7 +183,17 @@
   <section class="equipo-panel equipo-away">
     <div class="equipo-header">
       <h3>🚌 {{ teamAway?.name || 'Equipo Visitante' }}</h3>
-      <span class="equipo-score" *ngIf="matchData">{{ matchData.visitangoals }}</span>
+      <div class="equipo-header-actions">
+        <button
+          type="button"
+          class="toggle-all-btn"
+          (click)="toggleAsistenciaAway()"
+          [disabled]="countRegistradosAway === rostersTeamAway.length"
+        >
+          {{ todosMarcadosAway ? 'Desmarcar todos' : 'Marcar todos' }}
+        </button>
+        <span class="equipo-score" *ngIf="matchData">{{ matchData.visitangoals }}</span>
+      </div>
     </div>
 
     <div *ngIf="discrepanciasVisitante.length > 0" class="discrepancias-panel discrepancias-away">
@@ -173,6 +218,7 @@
           class="jugador-card"
           [class.jugador-activo]="jugador.asistio || jugador.goles > 0"
           [class.ya-registrado]="jugador.yaRegistrado"
+          [class.jugador-prellenado]="jugador.prellenado && jugador.asistio && !jugador.yaRegistrado"
         >
           <div class="card-top">
             <label class="asistencia-label">
@@ -185,6 +231,7 @@
               <span>Asistió</span>
             </label>
             <span class="registrado-badge" *ngIf="jugador.yaRegistrado">Registrado</span>
+            <span class="prellenado-badge" *ngIf="jugador.prellenado && jugador.asistio && !jugador.yaRegistrado">Prellenado</span>
           </div>
           <div class="jugador-id">ID {{ jugador.participants.id }}</div>
           <div class="jugador-dorsal">Dorsal {{ jugador.dorsal }}</div>

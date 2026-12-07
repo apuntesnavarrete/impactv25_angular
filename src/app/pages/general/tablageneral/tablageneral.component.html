@@ -3,6 +3,22 @@
 </app-menu-categoria>
 
 <app-btn-descargar
+  *ngIf="clasificacion.length > 0"
+  targetId="tabla-general-poster"
+  [nombreArchivo]="nombreArchivo + '-poster'"
+></app-btn-descargar>
+
+<div id="tabla-general-poster" *ngIf="clasificacion.length > 0">
+  <app-tabla-general-poster
+    [clasificacion]="clasificacion"
+    [liga]="liga"
+    [categoria]="categoria"
+    [jornada]="jornada"
+    [fecha]="fecha"
+  ></app-tabla-general-poster>
+</div>
+
+<app-btn-descargar
   targetId="app-tabla-general-lay"
   [nombreArchivo]="nombreArchivo"
 ></app-btn-descargar>
