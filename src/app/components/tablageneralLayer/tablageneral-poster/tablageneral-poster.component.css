@@ -171,6 +171,11 @@
   height: 3cqw;
 }
 
+.tabla-general-poster.poster-compacto .poster-racha {
+  gap: 0.18cqw;
+  font-size: 1.65cqw;
+}
+
 .tabla-general-poster.poster-muy-compacto .poster-tabla {
   font-size: 1.55cqw;
 }
@@ -190,16 +195,26 @@
   height: 2.6cqw;
 }
 
+.tabla-general-poster.poster-muy-compacto .poster-racha {
+  gap: 0.12cqw;
+  font-size: 1.4cqw;
+}
+
 .poster-tabla th.poster-col-pos,
 .poster-tabla td.poster-col-pos {
-  width: 6%;
+  width: 5%;
   border-right: 0.3cqw solid #f39223;
 }
 
 .poster-tabla th.poster-col-equipo,
 .poster-tabla td.poster-col-equipo {
-  width: 30%;
+  width: 25%;
   text-align: left;
+}
+
+.poster-tabla th.poster-col-racha,
+.poster-tabla td.poster-col-racha {
+  width: 13%;
 }
 
 .poster-tabla th.poster-col-equipo {
@@ -225,6 +240,33 @@
   width: 3.4cqw;
   height: 3.4cqw;
   object-fit: contain;
+}
+
+.poster-racha {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.22cqw;
+  font-family: 'Segoe UI Symbol', 'Arial Unicode MS', 'Noto Sans Symbols', sans-serif;
+  font-size: 1.9cqw;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.poster-racha-V {
+  color: #2e7d32;
+}
+
+.poster-racha-E {
+  color: #b26a00;
+}
+
+.poster-racha-D {
+  color: #c0392b;
+}
+
+.poster-racha-N {
+  color: #8a9bb1;
 }
 
 .poster-footer {

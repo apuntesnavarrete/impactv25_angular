@@ -31,6 +31,7 @@
           <th>PP</th>
           <th>PGD</th>
           <th>PPD</th>
+          <th class="poster-col-racha">Racha</th>
         </tr>
       </thead>
       <tbody>
@@ -56,6 +57,15 @@
           <td>{{ equipo.partidosPerdidos }}</td>
           <td>{{ equipo.partidosGanadosDesempate }}</td>
           <td>{{ equipo.partidosPerdidosDesempate }}</td>
+          <td class="poster-col-racha">
+            <div class="poster-racha">
+              <span
+                *ngFor="let resultado of equipo.racha"
+                [ngClass]="'poster-racha-' + resultado"
+                [title]="getTituloRacha(resultado)"
+              >{{ getSimboloRacha(resultado) }}</span>
+            </div>
+          </td>
         </tr>
       </tbody>
     </table>

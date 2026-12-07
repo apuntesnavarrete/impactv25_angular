@@ -11,6 +11,8 @@ import { EquiposApiService } from '../../../service/peticiones/teams/teams.servi
 import { PartidotorneoService } from '../../../service/peticiones/partidos/partidotorneo.service';
 import html2canvas from 'html2canvas';
 
+type ResultadoRacha = 'V' | 'E' | 'D' | 'N';
+
 interface ClasificacionRow {
   equipoId: number | string;
   equipo: string;
@@ -24,6 +26,7 @@ interface ClasificacionRow {
   partidosGanadosDesempate: number;
   partidosPerdidosDesempate: number;
   partidosEmpatados?: number;
+  racha?: ResultadoRacha[];
 }
 
 @Component({
@@ -43,6 +46,8 @@ export class TablageneralComponent implements OnInit {
   nombreArchivo: string = 'tabla-general';
   jornada: number | null = null;
   fecha: string = '';
+  private partidos: any[] = [];
+  private partidosDisponibles = false;
 
   constructor(
     private tablaService: TablaGeneralService,
@@ -115,7 +120,7 @@ export class TablageneralComponent implements OnInit {
           const id = torneoMasReciente.id;
           this.idTorneo = id;
 
-          this.obtenerJornadaYFecha(id);
+          this.obtenerPartidosDelTorneo(id);
           this.obtenerClasificacionFiltrada(id);
         } else {
           console.warn('No se encontró torneo para:', liga, categoria);
@@ -141,10 +146,12 @@ export class TablageneralComponent implements OnInit {
             this.clasificacion = filas.filter((item: ClasificacionRow) =>
               idsEquiposTorneo.includes(Number(item.equipoId)) // 👈 compara número con número
             );
+            this.aplicarRachas();
           },
           error: (err) => {
             console.warn('No se pudieron obtener los equipos del torneo:', err);
             this.clasificacion = filas;
+            this.aplicarRachas();
           }
         });
       },
@@ -155,12 +162,18 @@ export class TablageneralComponent implements OnInit {
     });
   }
 
-  private obtenerJornadaYFecha(idTorneo: number): void {
+  private obtenerPartidosDelTorneo(idTorneo: number): void {
     this.partidoService.getMatchesByTorneoId(idTorneo).subscribe({
       next: (partidos: any[]) => {
-        if (!Array.isArray(partidos) || partidos.length === 0) return;
+        this.partidos = Array.isArray(partidos) ? partidos : [];
+        this.partidosDisponibles = true;
 
-        const jornadas = partidos
+        if (this.partidos.length === 0) {
+          this.aplicarRachas();
+          return;
+        }
+
+        const jornadas = this.partidos
           .map((partido) => Number(partido.matchday))
           .filter((jornada) => Number.isFinite(jornada));
 
@@ -168,19 +181,110 @@ export class TablageneralComponent implements OnInit {
           this.jornada = Math.max(...jornadas);
         }
 
-        const fechas = partidos
+        const fechas = this.partidos
           .map((partido) => partido.date)
           .filter((fecha: string) => !!fecha)
           .sort();
 
         if (fechas.length > 0) {
-          this.fecha = this.formatearFecha(fechas[fechas.length - 1]);
+          const ultimaFecha = new Date(`${fechas[fechas.length - 1]}T00:00:00`);
+
+          if (!Number.isNaN(ultimaFecha.getTime())) {
+            ultimaFecha.setDate(ultimaFecha.getDate() + 1);
+            this.fecha = this.formatearFecha(ultimaFecha);
+          }
         }
+
+        this.aplicarRachas();
       },
       error: (err) => {
         console.warn('No se pudo obtener la jornada/fecha de los partidos:', err);
       }
     });
+  }
+
+  private aplicarRachas(): void {
+    if (!this.partidosDisponibles || this.clasificacion.length === 0) return;
+
+    const rachas = this.calcularRachas(this.partidos, 5);
+
+    this.clasificacion = this.clasificacion.map((equipo) => ({
+      ...equipo,
+      racha: rachas.get(Number(equipo.equipoId)) ?? this.rachaVacia(5)
+    }));
+  }
+
+  private calcularRachas(partidos: any[], limite: number): Map<number, ResultadoRacha[]> {
+    const historial = new Map<number, { fecha: string; id: number; resultado: ResultadoRacha }[]>();
+
+    partidos.forEach((partido) => {
+      if (
+        partido.pointsLocal === null || partido.pointsLocal === undefined ||
+        partido.pointsVisitan === null || partido.pointsVisitan === undefined
+      ) {
+        return;
+      }
+
+      const fecha = partido.date ?? '';
+      const id = Number(partido.id) || 0;
+      const equipoLocal = Number(partido.teamHome?.id);
+      const equipoVisitante = Number(partido.teamAway?.id);
+
+      if (Number.isFinite(equipoLocal)) {
+        this.agregarJuego(
+          historial,
+          equipoLocal,
+          fecha,
+          id,
+          this.resultadoDesdePuntos(Number(partido.pointsLocal))
+        );
+      }
+
+      if (Number.isFinite(equipoVisitante)) {
+        this.agregarJuego(
+          historial,
+          equipoVisitante,
+          fecha,
+          id,
+          this.resultadoDesdePuntos(Number(partido.pointsVisitan))
+        );
+      }
+    });
+
+    const rachas = new Map<number, ResultadoRacha[]>();
+
+    historial.forEach((juegos, equipoId) => {
+      juegos.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id);
+
+      const ultimos = juegos.slice(-limite).map((juego) => juego.resultado);
+      const relleno = this.rachaVacia(Math.max(0, limite - ultimos.length));
+
+      rachas.set(equipoId, [...relleno, ...ultimos]);
+    });
+
+    return rachas;
+  }
+
+  private agregarJuego(
+    historial: Map<number, { fecha: string; id: number; resultado: ResultadoRacha }[]>,
+    equipoId: number,
+    fecha: string,
+    id: number,
+    resultado: ResultadoRacha
+  ): void {
+    const juegos = historial.get(equipoId) ?? [];
+    juegos.push({ fecha, id, resultado });
+    historial.set(equipoId, juegos);
+  }
+
+  private resultadoDesdePuntos(puntos: number): ResultadoRacha {
+    if (puntos === 3) return 'V';
+    if (puntos === 0) return 'D';
+    return 'E';
+  }
+
+  private rachaVacia(cantidad: number): ResultadoRacha[] {
+    return Array.from({ length: cantidad }, () => 'N' as ResultadoRacha);
   }
 
   private formatearFecha(fecha: string | Date): string {

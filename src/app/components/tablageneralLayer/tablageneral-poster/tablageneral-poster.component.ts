@@ -2,6 +2,8 @@ import { CommonModule } from '@angular/common';
 import { Component, Input } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 
+type ResultadoRacha = 'V' | 'E' | 'D' | 'N';
+
 @Component({
   selector: 'app-tabla-general-poster',
   standalone: true,
@@ -51,5 +53,31 @@ export class TablaGeneralPosterComponent {
     return this.categoria
       .replace(/^sub\s*-?\s*(\d+)$/i, 'SUB-$1')
       .toUpperCase();
+  }
+
+  getSimboloRacha(resultado: ResultadoRacha): string {
+    switch (resultado) {
+      case 'V':
+        return '✓';
+      case 'E':
+        return '—';
+      case 'D':
+        return '✗';
+      default:
+        return '·';
+    }
+  }
+
+  getTituloRacha(resultado: ResultadoRacha): string {
+    switch (resultado) {
+      case 'V':
+        return 'Victoria';
+      case 'E':
+        return 'Empate';
+      case 'D':
+        return 'Derrota';
+      default:
+        return 'Sin partido';
+    }
   }
 }
