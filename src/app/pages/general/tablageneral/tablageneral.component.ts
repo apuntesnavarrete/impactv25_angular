@@ -12,6 +12,7 @@ import { PartidotorneoService } from '../../../service/peticiones/partidos/parti
 import html2canvas from 'html2canvas';
 
 type ResultadoRacha = 'V' | 'E' | 'D' | 'N';
+type OrigenReferencia = 'archivo' | 'local';
 
 interface ClasificacionRow {
   equipoId: number | string;
@@ -27,6 +28,7 @@ interface ClasificacionRow {
   partidosPerdidosDesempate: number;
   partidosEmpatados?: number;
   racha?: ResultadoRacha[];
+  movimiento?: number | null;
 }
 
 @Component({
@@ -46,6 +48,15 @@ export class TablageneralComponent implements OnInit {
   nombreArchivo: string = 'tabla-general';
   jornada: number | null = null;
   fecha: string = '';
+  referenciaClasificacion: ClasificacionRow[] = [];
+  referenciaNombre = '';
+  referenciaGuardadaEn = '';
+  referenciaJornada: number | null = null;
+  referenciaCargada = false;
+  referenciaLocalDisponible = false;
+  referenciaOrigen: OrigenReferencia | null = null;
+  referenciaMensaje = '';
+  referenciaError = '';
   private partidos: any[] = [];
   private partidosDisponibles = false;
 
@@ -120,6 +131,7 @@ export class TablageneralComponent implements OnInit {
           const id = torneoMasReciente.id;
           this.idTorneo = id;
 
+          this.cargarReferenciaLocal(true);
           this.obtenerPartidosDelTorneo(id);
           this.obtenerClasificacionFiltrada(id);
         } else {
@@ -147,11 +159,13 @@ export class TablageneralComponent implements OnInit {
               idsEquiposTorneo.includes(Number(item.equipoId)) // 👈 compara número con número
             );
             this.aplicarRachas();
+            this.aplicarMovimiento();
           },
           error: (err) => {
             console.warn('No se pudieron obtener los equipos del torneo:', err);
             this.clasificacion = filas;
             this.aplicarRachas();
+            this.aplicarMovimiento();
           }
         });
       },
@@ -170,6 +184,7 @@ export class TablageneralComponent implements OnInit {
 
         if (this.partidos.length === 0) {
           this.aplicarRachas();
+          this.aplicarMovimiento();
           return;
         }
 
@@ -196,6 +211,7 @@ export class TablageneralComponent implements OnInit {
         }
 
         this.aplicarRachas();
+        this.aplicarMovimiento();
       },
       error: (err) => {
         console.warn('No se pudo obtener la jornada/fecha de los partidos:', err);
@@ -285,6 +301,275 @@ export class TablageneralComponent implements OnInit {
 
   private rachaVacia(cantidad: number): ResultadoRacha[] {
     return Array.from({ length: cantidad }, () => 'N' as ResultadoRacha);
+  }
+
+  cargarReferenciaLocal(silent = false): void {
+    if (!this.idTorneo) return;
+
+    this.referenciaMensaje = '';
+    this.referenciaError = '';
+
+    const key = this.getReferenciaKey();
+    let raw: string | null = null;
+
+    try {
+      raw = localStorage.getItem(key);
+    } catch (err) {
+      this.referenciaLocalDisponible = false;
+      if (!silent) this.referenciaError = 'No se pudo acceder al almacenamiento local.';
+      console.warn('No se pudo acceder al almacenamiento local:', err);
+      return;
+    }
+
+    if (!raw) {
+      this.referenciaLocalDisponible = false;
+      if (!silent) this.referenciaError = 'No hay una referencia guardada para esta tabla.';
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(raw);
+      const clasificacion = Array.isArray(parsed) ? parsed : parsed?.clasificacion;
+
+      if (!Array.isArray(clasificacion) || clasificacion.length === 0) {
+        throw new Error('Formato inválido');
+      }
+
+      this.referenciaClasificacion = clasificacion as ClasificacionRow[];
+      this.referenciaNombre = parsed?.nombre || 'Referencia guardada';
+      this.referenciaGuardadaEn = this.fechaReferenciaValida(parsed?.guardadaEn);
+      this.referenciaJornada = this.normalizarJornadaReferencia(parsed?.jornada);
+      this.referenciaOrigen = 'local';
+      this.referenciaCargada = true;
+      this.referenciaLocalDisponible = true;
+
+      this.aplicarMovimiento();
+
+      if (!silent) {
+        this.referenciaMensaje = 'Referencia guardada cargada.';
+      }
+    } catch (err) {
+      this.referenciaLocalDisponible = false;
+
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        // Sin acción: la referencia inválida no se pudo eliminar.
+      }
+
+      if (!silent) {
+        this.referenciaError = 'La referencia guardada no tiene un formato válido.';
+      }
+
+      console.warn('No se pudo cargar la referencia local:', err);
+    }
+  }
+
+  guardarReferenciaLocal(): void {
+    if (!this.idTorneo || this.clasificacion.length === 0) return;
+
+    this.referenciaMensaje = '';
+    this.referenciaError = '';
+
+    const referencia = {
+      nombre: this.nombreReferenciaActual(),
+      guardadaEn: new Date().toISOString(),
+      liga: this.liga,
+      categoria: this.categoria,
+      idTorneo: this.idTorneo,
+      jornada: this.jornada,
+      fecha: this.fecha,
+      clasificacion: this.sinMovimiento(this.clasificacion)
+    };
+
+    try {
+      localStorage.setItem(this.getReferenciaKey(), JSON.stringify(referencia));
+      this.referenciaLocalDisponible = true;
+      this.referenciaMensaje = 'Tabla actual guardada como referencia para la próxima comparación.';
+    } catch (err) {
+      this.referenciaError = 'No se pudo guardar la referencia en el almacenamiento local.';
+      console.warn('No se pudo guardar la referencia local:', err);
+    }
+  }
+
+  cargarReferenciaDesdeArchivo(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+
+    if (!file) return;
+
+    this.referenciaMensaje = '';
+    this.referenciaError = '';
+
+    file.text()
+      .then((texto) => {
+        try {
+          const parsed = JSON.parse(texto);
+          const clasificacion = Array.isArray(parsed) ? parsed : parsed?.clasificacion;
+
+          if (!Array.isArray(clasificacion) || clasificacion.length === 0) {
+            throw new Error('Formato inválido');
+          }
+
+          const filasValidas = clasificacion.every(
+            (equipo: any) => equipo && equipo.equipoId !== null && equipo.equipoId !== undefined
+          );
+
+          if (!filasValidas) {
+            throw new Error('Faltan equipoId');
+          }
+
+          this.referenciaClasificacion = clasificacion as ClasificacionRow[];
+          this.referenciaNombre = parsed?.nombre || file.name;
+          this.referenciaGuardadaEn =
+            this.fechaReferenciaValida(parsed?.guardadaEn) ||
+            new Date(file.lastModified || Date.now()).toISOString();
+          this.referenciaJornada = this.normalizarJornadaReferencia(parsed?.jornada);
+          this.referenciaOrigen = 'archivo';
+          this.referenciaCargada = true;
+          this.referenciaError = '';
+
+          this.aplicarMovimiento();
+
+          const guardada = this.persistirReferenciaCargada();
+          this.referenciaMensaje = guardada
+            ? 'Tabla anterior cargada y guardada localmente.'
+            : 'Tabla anterior cargada para esta comparación.';
+        } catch (err) {
+          this.referenciaError = 'El archivo no es un JSON de tabla general válido.';
+          console.warn('No se pudo interpretar el JSON de referencia:', err);
+        } finally {
+          input.value = '';
+        }
+      })
+      .catch((err) => {
+        this.referenciaError = 'No se pudo leer el archivo.';
+        input.value = '';
+        console.warn('No se pudo leer el archivo de referencia:', err);
+      });
+  }
+
+  limpiarComparacion(): void {
+    this.referenciaClasificacion = [];
+    this.referenciaNombre = '';
+    this.referenciaGuardadaEn = '';
+    this.referenciaJornada = null;
+    this.referenciaCargada = false;
+    this.referenciaOrigen = null;
+    this.referenciaError = '';
+    this.referenciaMensaje = '';
+
+    this.aplicarMovimiento();
+  }
+
+  borrarReferenciaLocal(): void {
+    if (!this.idTorneo) return;
+
+    this.referenciaMensaje = '';
+    this.referenciaError = '';
+
+    try {
+      localStorage.removeItem(this.getReferenciaKey());
+      this.referenciaLocalDisponible = false;
+
+      if (this.referenciaOrigen === 'local') {
+        this.limpiarComparacion();
+      }
+
+      this.referenciaMensaje = 'Referencia guardada eliminada.';
+    } catch (err) {
+      this.referenciaError = 'No se pudo eliminar la referencia guardada.';
+      console.warn('No se pudo borrar la referencia local:', err);
+    }
+  }
+
+  private aplicarMovimiento(): void {
+    if (this.clasificacion.length === 0) return;
+
+    if (!this.referenciaCargada || this.referenciaClasificacion.length === 0) {
+      this.clasificacion = this.clasificacion.map((equipo) => ({
+        ...equipo,
+        movimiento: null
+      }));
+      return;
+    }
+
+    const posicionesAnteriores = new Map<string, number>();
+
+    this.referenciaClasificacion.forEach((equipo, index) => {
+      if (equipo.equipoId === null || equipo.equipoId === undefined) return;
+
+      const key = String(equipo.equipoId);
+      if (!key) return;
+
+      posicionesAnteriores.set(key, index + 1);
+    });
+
+    this.clasificacion = this.clasificacion.map((equipo, index) => {
+      const key = equipo.equipoId === null || equipo.equipoId === undefined
+        ? ''
+        : String(equipo.equipoId);
+      const posicionAnterior = key ? posicionesAnteriores.get(key) : undefined;
+      const movimiento = posicionAnterior === undefined
+        ? null
+        : posicionAnterior - (index + 1);
+
+      return { ...equipo, movimiento };
+    });
+  }
+
+  private persistirReferenciaCargada(): boolean {
+    if (!this.idTorneo) return false;
+
+    const referencia = {
+      nombre: this.referenciaNombre,
+      guardadaEn: this.referenciaGuardadaEn,
+      liga: this.liga,
+      categoria: this.categoria,
+      idTorneo: this.idTorneo,
+      jornada: this.referenciaJornada,
+      fecha: this.fecha,
+      clasificacion: this.sinMovimiento(this.referenciaClasificacion)
+    };
+
+    try {
+      localStorage.setItem(this.getReferenciaKey(), JSON.stringify(referencia));
+      this.referenciaLocalDisponible = true;
+      return true;
+    } catch (err) {
+      console.warn('No se pudo guardar la referencia cargada:', err);
+      return false;
+    }
+  }
+
+  private getReferenciaKey(): string {
+    return `tabla-general-ref-${this.liga ?? ''}-${this.categoria ?? ''}-${this.idTorneo ?? ''}`;
+  }
+
+  private nombreReferenciaActual(): string {
+    const partes: string[] = [];
+
+    if (this.jornada) partes.push(`Jornada ${this.jornada}`);
+    if (this.fecha) partes.push(this.fecha);
+
+    return partes.length > 0 ? partes.join(' · ') : 'Referencia guardada';
+  }
+
+  private fechaReferenciaValida(valor: any): string {
+    return typeof valor === 'string' && !Number.isNaN(new Date(valor).getTime()) ? valor : '';
+  }
+
+  private normalizarJornadaReferencia(valor: any): number | null {
+    const jornada = Number(valor);
+    return Number.isFinite(jornada) && jornada > 0 ? jornada : null;
+  }
+
+  private sinMovimiento(clasificacion: ClasificacionRow[]): ClasificacionRow[] {
+    return clasificacion.map((equipo) => {
+      const copia = { ...equipo };
+      delete copia.movimiento;
+      return copia;
+    });
   }
 
   private formatearFecha(fecha: string | Date): string {

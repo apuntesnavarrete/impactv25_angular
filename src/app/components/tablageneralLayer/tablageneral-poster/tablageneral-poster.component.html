@@ -21,6 +21,7 @@
       <thead>
         <tr>
           <th class="poster-col-pos">#</th>
+          <th class="poster-col-mov">Mov</th>
           <th class="poster-col-equipo">Equipo</th>
           <th>PTS</th>
           <th>GF</th>
@@ -37,6 +38,13 @@
       <tbody>
         <tr *ngFor="let equipo of clasificacion; index as i">
           <td class="poster-col-pos">{{ i + 1 }}</td>
+          <td class="poster-col-mov">
+            <span
+              class="poster-mov"
+              [ngClass]="getMovimientoClase(equipo)"
+              [title]="getMovimientoTitulo(equipo)"
+            >{{ getMovimientoTexto(equipo) }}</span>
+          </td>
           <td class="poster-col-equipo">
             <div class="poster-equipo">
               <img

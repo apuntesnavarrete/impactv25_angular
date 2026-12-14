@@ -18,6 +18,42 @@
   ></app-tabla-general-poster>
 </div>
 
+<section class="referencia-panel" *ngIf="clasificacion.length > 0">
+  <h3>Comparar posiciones con una tabla anterior</h3>
+
+  <div class="referencia-acciones">
+    <label class="referencia-archivo">
+      Subir JSON anterior
+      <input type="file" accept=".json,application/json" (change)="cargarReferenciaDesdeArchivo($event)" />
+    </label>
+
+    <button (click)="guardarReferenciaLocal()" [disabled]="!idTorneo">
+      Guardar actual como referencia
+    </button>
+
+    <button (click)="cargarReferenciaLocal()" [disabled]="!referenciaLocalDisponible">
+      Cargar guardada
+    </button>
+
+    <button *ngIf="referenciaCargada" (click)="limpiarComparacion()">
+      Quitar comparación
+    </button>
+
+    <button *ngIf="referenciaLocalDisponible" (click)="borrarReferenciaLocal()">
+      Borrar guardada
+    </button>
+  </div>
+
+  <p class="referencia-info" *ngIf="referenciaCargada">
+    Comparando con <strong>{{ referenciaNombre }}</strong>
+    <span *ngIf="referenciaJornada"> · Jornada {{ referenciaJornada }}</span>
+    <span *ngIf="referenciaGuardadaEn"> · {{ referenciaGuardadaEn | date:'dd/MM/yyyy HH:mm' }}</span>
+  </p>
+
+  <p class="referencia-mensaje" *ngIf="referenciaMensaje">{{ referenciaMensaje }}</p>
+  <p class="referencia-error" *ngIf="referenciaError">{{ referenciaError }}</p>
+</section>
+
 <app-btn-descargar
   targetId="app-tabla-general-lay"
   [nombreArchivo]="nombreArchivo"

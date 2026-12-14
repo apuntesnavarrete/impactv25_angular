@@ -176,6 +176,10 @@
   font-size: 1.65cqw;
 }
 
+.tabla-general-poster.poster-compacto .poster-mov {
+  font-size: 1.65cqw;
+}
+
 .tabla-general-poster.poster-muy-compacto .poster-tabla {
   font-size: 1.55cqw;
 }
@@ -200,15 +204,24 @@
   font-size: 1.4cqw;
 }
 
+.tabla-general-poster.poster-muy-compacto .poster-mov {
+  font-size: 1.4cqw;
+}
+
 .poster-tabla th.poster-col-pos,
 .poster-tabla td.poster-col-pos {
-  width: 5%;
+  width: 4%;
   border-right: 0.3cqw solid #f39223;
+}
+
+.poster-tabla th.poster-col-mov,
+.poster-tabla td.poster-col-mov {
+  width: 7%;
 }
 
 .poster-tabla th.poster-col-equipo,
 .poster-tabla td.poster-col-equipo {
-  width: 25%;
+  width: 23%;
   text-align: left;
 }
 
@@ -266,6 +279,31 @@
 }
 
 .poster-racha-N {
+  color: #8a9bb1;
+}
+
+.poster-mov {
+  display: inline-block;
+  font-family: 'Segoe UI Symbol', 'Arial Unicode MS', 'Noto Sans Symbols', sans-serif;
+  font-size: 1.9cqw;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.poster-mov-sube {
+  color: #2e7d32;
+}
+
+.poster-mov-baja {
+  color: #c0392b;
+}
+
+.poster-mov-igual {
+  color: #6b7c93;
+}
+
+.poster-mov-nuevo {
   color: #8a9bb1;
 }
 

@@ -80,4 +80,34 @@ export class TablaGeneralPosterComponent {
         return 'Sin partido';
     }
   }
+
+  getMovimientoTexto(equipo: any): string {
+    const movimiento = equipo?.movimiento;
+
+    if (movimiento === null || movimiento === undefined) return '·';
+    if (movimiento > 0) return `▲ ${movimiento}`;
+    if (movimiento < 0) return `▼ ${Math.abs(movimiento)}`;
+
+    return '=';
+  }
+
+  getMovimientoClase(equipo: any): string {
+    const movimiento = equipo?.movimiento;
+
+    if (movimiento === null || movimiento === undefined) return 'poster-mov-nuevo';
+    if (movimiento > 0) return 'poster-mov-sube';
+    if (movimiento < 0) return 'poster-mov-baja';
+
+    return 'poster-mov-igual';
+  }
+
+  getMovimientoTitulo(equipo: any): string {
+    const movimiento = equipo?.movimiento;
+
+    if (movimiento === null || movimiento === undefined) return 'Sin referencia anterior';
+    if (movimiento > 0) return `Subió ${movimiento} posición(es)`;
+    if (movimiento < 0) return `Bajó ${Math.abs(movimiento)} posición(es)`;
+
+    return 'Se mantuvo en la misma posición';
+  }
 }

@@ -28,3 +28,72 @@
 .tabla-simple td:nth-child(3) {
   text-align: left;
 }
+
+.referencia-panel {
+  max-width: 1080px;
+  margin: 16px auto;
+  padding: 12px 16px;
+  border: 1px solid #d8dee9;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-family: Arial, sans-serif;
+}
+
+.referencia-panel h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  color: #1c2b5e;
+}
+
+.referencia-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.referencia-acciones button,
+.referencia-archivo {
+  padding: 6px 10px;
+  border: 1px solid #b8c4d4;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1c2b5e;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.referencia-acciones button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.referencia-archivo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.referencia-archivo input {
+  max-width: 220px;
+  font-size: 12px;
+}
+
+.referencia-info,
+.referencia-mensaje,
+.referencia-error {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.referencia-info {
+  color: #1c2b5e;
+}
+
+.referencia-mensaje {
+  color: #2e7d32;
+}
+
+.referencia-error {
+  color: #c0392b;
+}
