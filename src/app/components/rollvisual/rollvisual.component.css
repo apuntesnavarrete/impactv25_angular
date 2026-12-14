@@ -248,6 +248,23 @@ font-family: "Trebuchet MS", Helvetica, sans-serif;
   max-width: 90px;
 }
 
+.editor-select {
+  min-width: 130px;
+  max-width: 200px;
+  cursor: pointer;
+}
+
+.editor-extra {
+  margin-top: 4px;
+  color: #b45309;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.editor-extra-input {
+  margin-top: 4px;
+}
+
 .btn-add,
 .btn-save-editor {
   border: none;

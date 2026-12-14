@@ -20,6 +20,8 @@ import { ActivatedRoute } from '@angular/router';
 })
 export class RollvisualComponent implements OnInit {
 
+  readonly equipoNuevoId = 99999;
+
   numeroCampo: string = '1'; 
   diaSemana: string = 'LUNES';
   fechaSeleccionada: string = '';
@@ -36,6 +38,7 @@ liga: string = '';
   advertenciasEditor: string[] = [];
 
   cargandoGemini: boolean = false;
+  informacionAdicionalRoll: string = '';
 
   private readonly DIAS_SEMANA = [
     'domingo',
@@ -107,7 +110,11 @@ ngOnInit(): void {
       this.cargandoGemini = true;
       
       // Llamamos al método de tu servicio mandando la imagen y la lista oficial cargada en OnInit
-      const resultado = await this.geminiService.procesarRolJuegos(archivo, this.listaOficialEquipos);
+      const resultado = await this.geminiService.procesarRolJuegos(
+        archivo,
+        this.listaOficialEquipos,
+        this.informacionAdicionalRoll
+      );
       
       // Guardamos la respuesta estructurada de Gemini
       this.rolCompletoGemini = resultado;
@@ -124,6 +131,7 @@ ngOnInit(): void {
       // Sincronizamos el póster con el día y campo seleccionados actualmente
       this.filtrarPartidosPorFiltrosActuales();
       this.refrescarEditor();
+      this.informacionAdicionalRoll = '';
       alert('¡Rol de juegos procesado de forma exitosa por la IA! Revisa el editor para corregir lecturas.');
 
     } catch (error) {
@@ -565,33 +573,59 @@ async actualizarPartidos(): Promise<void> {
   // ============================== Editor del rol ==============================
 
   get categoriasDisponibles(): any[] {
-    const mapa = new Map<string, any>();
+    const mapa = new Map<number, any>();
     this.listaOficialEquipos.forEach((e: any) => {
-      if (e.id_categoria == null) return;
-      const clave = String(e.id_categoria);
-      if (!mapa.has(clave)) {
-        mapa.set(clave, { id: e.id_categoria, nombre: e.categoria || 'Sin categoría' });
+      if (!this.idValido(e.id_categoria)) return;
+      const id = Number(e.id_categoria);
+      if (!mapa.has(id)) {
+        mapa.set(id, { id, nombre: e.categoria || 'Sin categoría' });
       }
     });
-    return Array.from(mapa.values());
+    return Array.from(mapa.values()).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
   }
 
   get equiposDisponibles(): any[] {
-    const mapa = new Map<string, any>();
+    const mapa = new Map<number, any>();
     this.listaOficialEquipos.forEach((e: any) => {
-      if (!e.nombreEquipo) return;
-      const clave = String(e.id_equipo ?? e.nombreEquipo);
-      if (!mapa.has(clave)) {
-        mapa.set(clave, {
-          id: e.id_equipo,
+      if (!e.nombreEquipo || !this.idValido(e.id_equipo)) return;
+      const id = Number(e.id_equipo);
+      if (!mapa.has(id)) {
+        mapa.set(id, {
+          id,
           nombre: e.nombreEquipo,
           categoria: e.categoria,
-          idCategoria: e.id_categoria,
+          idCategoria: this.idValido(e.id_categoria) ? Number(e.id_categoria) : null,
           logo: e.logo
         });
       }
     });
-    return Array.from(mapa.values());
+    return Array.from(mapa.values()).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre)));
+  }
+
+  equiposPorCategoria(partido: any): any[] {
+    const idCategoria = this.idValido(partido?.categoria_id) ? Number(partido.categoria_id) : null;
+    return this.equiposDisponibles.filter((equipo) =>
+      idCategoria == null || Number(equipo.idCategoria) === idCategoria
+    );
+  }
+
+  categoriaActualNoDisponible(partido: any): boolean {
+    const id = this.idValido(partido?.categoria_id) ? Number(partido.categoria_id) : null;
+    if (id == null) return false;
+    return !this.categoriasDisponibles.some((cat) => Number(cat.id) === id);
+  }
+
+  equipoActualNoDisponible(partido: any, lado: 'local' | 'visitante'): boolean {
+    const campoId = lado === 'local' ? 'localId' : 'visitanteId';
+    const id = this.idValido(partido?.[campoId]) ? Number(partido[campoId]) : null;
+    if (id == null || id === this.equipoNuevoId) return false;
+    return !this.buscarEquipoPorId(id);
+  }
+
+  equipoEsProvisional(partido: any, lado: 'local' | 'visitante'): boolean {
+    const campoId = lado === 'local' ? 'localId' : 'visitanteId';
+    const id = this.idValido(partido?.[campoId]) ? Number(partido[campoId]) : null;
+    return id === this.equipoNuevoId || this.equipoActualNoDisponible(partido, lado);
   }
 
   private obtenerListaActual(crear: boolean): any[] | null {
@@ -647,6 +681,83 @@ async actualizarPartidos(): Promise<void> {
       jornadaManual: false
     });
     this.refrescarEditor();
+  }
+
+  seleccionarCategoria(partido: any, id: number | null): void {
+    if (!partido) return;
+
+    const categoriaAnterior = String(partido.categoria_id ?? '');
+    const categoriaId = this.idValido(id) ? Number(id) : null;
+    const categoria = categoriaId != null
+      ? this.categoriasDisponibles.find((cat) => Number(cat.id) === categoriaId)
+      : null;
+
+    partido.categoria = categoria?.nombre ?? '';
+    partido.categoria_id = categoriaId;
+    partido.categoriaManual = false;
+
+    if (String(partido.categoria_id ?? '') !== categoriaAnterior && !partido.jornadaManual) {
+      partido.jornada = null;
+    }
+
+    if (String(partido.categoria_id ?? '') !== categoriaAnterior) {
+      this.limpiarEquipoSiNoPertenece(partido, 'local', categoriaId);
+      this.limpiarEquipoSiNoPertenece(partido, 'visitante', categoriaId);
+    }
+
+    this.actualizarAdvertencias();
+  }
+
+  seleccionarEquipo(partido: any, lado: 'local' | 'visitante', id: number | null): void {
+    if (!partido) return;
+
+    const campoId = lado === 'local' ? 'localId' : 'visitanteId';
+    const campoManual = lado === 'local' ? 'localIdManual' : 'visitanteIdManual';
+    const campoLogo = lado === 'local' ? 'localLogo' : 'visitanteLogo';
+    const idAnterior = this.idValido(partido[campoId]) ? Number(partido[campoId]) : null;
+    const equipoId = id === this.equipoNuevoId
+      ? this.equipoNuevoId
+      : this.idValido(id) ? Number(id) : null;
+
+    partido[campoId] = equipoId;
+    partido[campoManual] = equipoId != null;
+
+    if (equipoId == null) {
+      partido[lado] = '';
+      partido[campoLogo] = '';
+    } else if (equipoId === this.equipoNuevoId) {
+      if (idAnterior !== this.equipoNuevoId) {
+        partido[lado] = 'Nuevo equipo';
+      }
+      partido[campoLogo] = '';
+    } else {
+      const equipo = this.buscarEquipoPorId(equipoId);
+      if (equipo) {
+        partido[lado] = equipo.nombreEquipo;
+        partido[campoLogo] = equipo.logo || '';
+      }
+    }
+
+    this.actualizarAdvertencias();
+  }
+
+  private limpiarEquipoSiNoPertenece(partido: any, lado: 'local' | 'visitante', idCategoria: number | null): void {
+    if (idCategoria == null) return;
+
+    const campoId = lado === 'local' ? 'localId' : 'visitanteId';
+    const campoManual = lado === 'local' ? 'localIdManual' : 'visitanteIdManual';
+    const campoLogo = lado === 'local' ? 'localLogo' : 'visitanteLogo';
+    const id = this.idValido(partido?.[campoId]) ? Number(partido[campoId]) : null;
+
+    if (id == null || id === this.equipoNuevoId) return;
+
+    const equipo = this.buscarEquipoPorId(id);
+    if (equipo && this.idValido(equipo.id_categoria) && Number(equipo.id_categoria) !== idCategoria) {
+      partido[campoId] = null;
+      partido[lado] = '';
+      partido[campoLogo] = '';
+      partido[campoManual] = false;
+    }
   }
 
   eliminarPartido(index: number): void {

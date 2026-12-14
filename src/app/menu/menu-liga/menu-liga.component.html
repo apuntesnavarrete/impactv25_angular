@@ -1,12 +1,48 @@
 <p>menu-liga works!</p>
+
 <ul>
-    <li *ngFor="let name of categoryNames">
-      <a [routerLink]="[name.toLowerCase()]">{{ name }}</a>
-    </li>
-    <li>
+  <li *ngFor="let name of categoryNames">
+    <a [routerLink]="[name.toLowerCase()]">{{ name }}</a>
+  </li>
+  <li>
     <a [routerLink]="['/roll']">Roll</a>
-    </li>
-    <li>
-      <a [routerLink]="['papeletas']">📄 Papeletas del día</a>
-    </li>
-  </ul>
+  </li>
+  <li>
+    <a [routerLink]="['papeletas']">📄 Papeletas del día</a>
+  </li>
+</ul>
+
+<div class="gestion-categorias">
+  <button type="button" class="btn-gestion" (click)="mostrarGestion = !mostrarGestion">
+    {{ mostrarGestion ? 'Ocultar' : 'Administrar' }} categorías (activar/desactivar)
+  </button>
+
+  <!-- TODO BACKEND: quitar este control local cuando backend exponga isActive/active por liga-categoría
+       o soporte ?active=true en /tournaments/unique-categories/:alias. -->
+  <div *ngIf="mostrarGestion" class="panel-gestion">
+    <p class="nota">Temporal (solo este navegador). Afecta solo a la liga <strong>{{ liga }}</strong>.</p>
+    <table class="tabla-gestion" *ngIf="getCategoriasGestion().length > 0; else sinCats">
+      <thead>
+        <tr>
+          <th>Categoría</th>
+          <th>Estado</th>
+          <th>Acción</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let cat of getCategoriasGestion()" [class.inactiva]="!cat.activa">
+          <td>{{ cat.nombre }}</td>
+          <td>{{ cat.activa ? 'Activa' : 'Inactiva' }}</td>
+          <td>
+            <button type="button" (click)="toggleActiva(cat.nombre)">
+              {{ cat.activa ? 'Desactivar' : 'Activar' }}
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <ng-template #sinCats>
+      <p>No hay categorías para gestionar.</p>
+    </ng-template>
+  </div>
+</div>

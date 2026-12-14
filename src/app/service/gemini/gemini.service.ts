@@ -209,7 +209,7 @@ async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<
   // ==========================================
   // NUEVO MÉTODO: PROCESAR ROL DE JUEGOS DESDE IMAGEN
   // ==========================================
-  async procesarRolJuegos(imagenFile: File, listaEquiposLogos: any[]): Promise<any> {
+  async procesarRolJuegos(imagenFile: File, listaEquiposLogos: any[], informacionAdicional: string = ''): Promise<any> {
     const model = this.ai.getGenerativeModel({ model: "gemini-2.5-flash" });
     const imagenData = await this.fileToGenerativePart(imagenFile);
 
@@ -221,12 +221,25 @@ async procesarCedulaConImagen(imagenFile: File, baseDatosOficial: any): Promise<
     e.id_categoria
   ]);
 
+  const infoExtra = String(informacionAdicional ?? '').trim();
+  const bloqueInfoExtra = infoExtra
+    ? `
+      INFORMACIÓN ADICIONAL DEL USUARIO (COMPLEMENTO):
+      ${infoExtra}
+
+      Úsala únicamente para desambiguar datos leídos en la imagen (nombres manuscritos, día, cancha u horario).
+      No reemplaza ni contradice la lista oficial; NUNCA inventes "id_equipo" ni "id_categoria".
+      Si la información adicional entra en conflicto con la imagen o el catálogo oficial, prioriza el catálogo oficial.
+    `
+    : '';
+
   const prompt = `
       Eres un asistente experto en digitalización de datos para ligas de fútbol. 
       Tu tarea es leer una imagen manuscrita con el rol de juegos de la semana (dividido por días, canchas y horarios) y generar un JSON limpio y estructurado.
 
       Para garantizar la precisión de los datos, DEBES mapear y validar cada equipo que encuentres en la imagen usando la siguiente lista de referencia oficial. Cada equipo viene como [id_equipo, nombreEquipo, categoria, id_categoria]:
       ${JSON.stringify(catalogoCompacto)}
+      ${bloqueInfoExtra}
 
       REGLAS DE PROCESAMIENTO Y MAPEADO:
       1. ANALIZAR ESTRUCTURA VIRTUAL: Identifica los días (Lunes, Martes, Miércoles, Jueves, Viernes, etc.), las canchas (Cancha 1, Cancha 2) y los horarios de cada partido.

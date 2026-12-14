@@ -1,0 +1,8 @@
+.gestion-categorias { margin-top: 16px; padding: 10px; border-top: 1px solid #ddd; }
+.btn-gestion { padding: 6px 10px; cursor: pointer; }
+.panel-gestion { margin-top: 10px; }
+.nota { font-size: 12px; color: #7a4a00; background: #fff8e6; border: 1px solid #f0d98a; padding: 6px 8px; margin-bottom: 8px; }
+.tabla-gestion { border-collapse: collapse; width: 100%; max-width: 560px; }
+.tabla-gestion th, .tabla-gestion td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+.tabla-gestion th { background: #f5f5f5; }
+tr.inactiva { opacity: 0.65; background: #fafafa; }

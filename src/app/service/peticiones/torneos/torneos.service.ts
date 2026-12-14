@@ -2,6 +2,7 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { map, Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import { CategoriasEstadoService } from '../../config/categorias-estado.service';
 
 @Injectable({
   providedIn: 'root'
@@ -9,7 +10,7 @@ import { environment } from '../../../../environments/environment';
 export class TournamentsApiService {
   private baseUrl = environment.baseUrl;
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private categoriasEstadoService: CategoriasEstadoService) {}
 
   getTournaments(): Observable<any> {
     return this.http.get<any>(`${this.baseUrl}/tournaments`);
@@ -51,7 +52,15 @@ getTournamentsByLeagueAndCategory(liga: string, categoria: string): Observable<a
     return this.http.put(`${this.baseUrl}/tournaments/${id}`, tournament, { headers });
   }
 
+  getUniqueCategoriesByLeagueRaw(alias: string): Observable<string[]> {
+    return this.http.get<string[]>(`${this.baseUrl}/tournaments/unique-categories/${alias}`);
+  }
+
   getUniqueCategoriesByLeague(alias: string) {
-  return this.http.get<string[]>(`${this.baseUrl}/tournaments/unique-categories/${alias}`);
-}
+    // TEMP FRONT: filtra categorías desactivadas en localStorage (por liga).
+    // Quitar cuando backend exponga isActive/active en categories o soporte ?active=true en /tournaments/unique-categories/:alias.
+    return this.getUniqueCategoriesByLeagueRaw(alias).pipe(
+      map((names) => this.categoriasEstadoService.filtrarActivas(alias, names ?? []))
+    );
+  }
 }

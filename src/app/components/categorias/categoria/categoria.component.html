@@ -1,9 +1,30 @@
-<p>categoria works!</p>
-<app-create-table-main
-  [addText]="'Crear categoria'"
-  [addLink]="'Newcategoria'"
-  [isLoggedIn]="isLoggedIn"
-  [columns]="columns"
-  [items]="categorias"
-  [imageBasePath]="apiruta + '/teams'">
-</app-create-table-main>
+<div class="categorias-admin">
+  <p>categoria works!</p>
+  <p class="nota-temporal">
+    Catálogo global de categorías. Para activar/desactivar una categoría por liga (temporal, mientras no haya soporte en backend),
+    usa "Administrar categorías" dentro de la liga (menú de liga).
+    <!-- TODO BACKEND: exponer isActive/active por liga-categoría y filtrar en /tournaments/unique-categories/:alias?active=true -->
+  </p>
+
+  <div class="filtro">
+    <label for="buscar-cat">Buscar:</label>
+    <input id="buscar-cat" type="text" [(ngModel)]="searchQuery" placeholder="Nombre o ID" />
+  </div>
+
+  <table class="tabla-categorias">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Nombre de Categoría</th>
+        <th>Descripción</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let cat of filteredCategories()">
+        <td>{{ cat.id }}</td>
+        <td>{{ cat.categorias }}</td>
+        <td>{{ cat.description || '-' }}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>

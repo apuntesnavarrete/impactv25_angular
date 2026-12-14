@@ -1,15 +1,4 @@
 <div class="main-container">
-<datalist id="equipos-disponibles">
-  @for (equipo of equiposDisponibles; track $index) {
-    <option [value]="equipo.nombre">{{ equipo.categoria }}</option>
-  }
-</datalist>
-<datalist id="categorias-disponibles">
-  @for (cat of categoriasDisponibles; track $index) {
-    <option [value]="cat.nombre"></option>
-  }
-</datalist>
-
 <div class="controles-contenedor">
   <div class="control-item">
     <label for="calendario">Fecha base del rol:</label>
@@ -37,6 +26,16 @@
       @if (cargandoGemini) {
         <p class="loading-text">⏳ Procesando con IA de Gemini... por favor espera.</p>
       }
+    </div>
+
+    <div class="input-group">
+      <label class="control-label">Info adicional para Gemini (opcional):</label>
+      <textarea
+        [(ngModel)]="informacionAdicionalRoll"
+        rows="3"
+        class="json-textarea"
+        placeholder="Ej. El partido de las 7:20pm es Sub 16, no Libre."
+      ></textarea>
     </div>
 
     <hr class="separator" />
@@ -90,13 +89,10 @@
     </div>
 
     <p class="editor-hint">
-      Corrige errores de lectura o escribe equipos nuevos. Si el equipo no está registrado, puedes
-      dejar su ID vacío o usar un ID provisional, por ejemplo 99999: el partido se guardará, pero
-      para crear el partido oficial necesitarás el ID real. Si cambias la categoría manualmente,
-      se conserva aunque cambies el equipo; borra categoría e ID de categoría para volver al
-      cálculo automático. La jornada se calcula automáticamente, pero puedes editarla; usa 0 para
-      prácticas que no van al backend. Si borras una jornada editada, se volverá a calcular al
-      guardar.
+      Selecciona la categoría y luego el equipo desde el catálogo de la liga. Para equipos no registrados,
+      elige "Equipo nuevo (99999)" y escribe el nombre; el partido se guardará, pero para crear el partido
+      oficial necesitarás el ID real. La jornada se calcula automáticamente, pero puedes editarla; usa 0
+      para prácticas que no van al backend. Si borras una jornada editada, se volverá a calcular al guardar.
     </p>
 
     <div class="editor-scroll" *ngIf="editorPartidos.length > 0; else sinPartidos">
@@ -106,11 +102,8 @@
             <th>Hora</th>
             <th>Jornada</th>
             <th>Categoría</th>
-            <th>ID Cat.</th>
             <th>Local</th>
-            <th>ID Local</th>
             <th>Visitante</th>
-            <th>ID Visit.</th>
             <th></th>
           </tr>
         </thead>
@@ -130,57 +123,56 @@
               >
             </td>
             <td>
-              <input
-                class="editor-input"
-                list="categorias-disponibles"
-                [(ngModel)]="partido.categoria"
-                (change)="resolverCategoriaPorNombre(partido)"
-                placeholder="sub 16"
+              <select
+                class="editor-input editor-select"
+                [ngModel]="partido.categoria_id"
+                (ngModelChange)="seleccionarCategoria(partido, $event)"
               >
+                <option [ngValue]="null">Sin categoría</option>
+                <option *ngFor="let cat of categoriasDisponibles" [ngValue]="cat.id">{{ cat.nombre }}</option>
+              </select>
+              <div class="editor-extra" *ngIf="categoriaActualNoDisponible(partido)">
+                Categoría actual no disponible en catálogo: {{ partido.categoria || '—' }} (ID {{ partido.categoria_id }}).
+              </div>
             </td>
             <td>
-              <input
-                class="editor-input id-input"
-                type="number"
-                min="1"
-                [(ngModel)]="partido.categoria_id"
-                (change)="resolverCategoriaPorId(partido)"
+              <select
+                class="editor-input editor-select"
+                [ngModel]="partido.localId"
+                (ngModelChange)="seleccionarEquipo(partido, 'local', $event)"
               >
-            </td>
-            <td>
+                <option [ngValue]="null">Sin equipo</option>
+                <option *ngFor="let equipo of equiposPorCategoria(partido)" [ngValue]="equipo.id">{{ equipo.nombre }}</option>
+                <option *ngIf="equipoActualNoDisponible(partido, 'local')" [ngValue]="partido.localId">
+                  ID provisional actual ({{ partido.localId }})
+                </option>
+                <option [ngValue]="equipoNuevoId">Equipo nuevo (99999)</option>
+              </select>
               <input
-                class="editor-input"
-                list="equipos-disponibles"
+                *ngIf="equipoEsProvisional(partido, 'local')"
+                class="editor-input editor-extra-input"
                 [(ngModel)]="partido.local"
-                (change)="resolverEquipoPorNombre(partido, 'local')"
-                placeholder="Equipo local"
+                placeholder="Nombre del equipo nuevo/provisional"
               >
             </td>
             <td>
-              <input
-                class="editor-input id-input"
-                type="number"
-                min="1"
-                [(ngModel)]="partido.localId"
-                (change)="resolverEquipoPorId(partido, 'local')"
+              <select
+                class="editor-input editor-select"
+                [ngModel]="partido.visitanteId"
+                (ngModelChange)="seleccionarEquipo(partido, 'visitante', $event)"
               >
-            </td>
-            <td>
+                <option [ngValue]="null">Sin equipo</option>
+                <option *ngFor="let equipo of equiposPorCategoria(partido)" [ngValue]="equipo.id">{{ equipo.nombre }}</option>
+                <option *ngIf="equipoActualNoDisponible(partido, 'visitante')" [ngValue]="partido.visitanteId">
+                  ID provisional actual ({{ partido.visitanteId }})
+                </option>
+                <option [ngValue]="equipoNuevoId">Equipo nuevo (99999)</option>
+              </select>
               <input
-                class="editor-input"
-                list="equipos-disponibles"
+                *ngIf="equipoEsProvisional(partido, 'visitante')"
+                class="editor-input editor-extra-input"
                 [(ngModel)]="partido.visitante"
-                (change)="resolverEquipoPorNombre(partido, 'visitante')"
-                placeholder="Equipo visitante"
-              >
-            </td>
-            <td>
-              <input
-                class="editor-input id-input"
-                type="number"
-                min="1"
-                [(ngModel)]="partido.visitanteId"
-                (change)="resolverEquipoPorId(partido, 'visitante')"
+                placeholder="Nombre del equipo nuevo/provisional"
               >
             </td>
             <td>

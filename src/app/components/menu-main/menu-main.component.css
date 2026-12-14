@@ -41,6 +41,22 @@
   font-size: 15px;
 }
 
+.catalogo-link {
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+
+.catalogo-link a {
+  color: var(--color-hover);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.catalogo-link a:hover,
+.catalogo-link a:focus-visible {
+  text-decoration: underline;
+}
+
 .state {
   margin: 0;
   padding: 24px;
