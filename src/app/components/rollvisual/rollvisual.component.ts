@@ -585,16 +585,19 @@ async actualizarPartidos(): Promise<void> {
   }
 
   get equiposDisponibles(): any[] {
-    const mapa = new Map<number, any>();
+    const mapa = new Map<string, any>();
     this.listaOficialEquipos.forEach((e: any) => {
       if (!e.nombreEquipo || !this.idValido(e.id_equipo)) return;
       const id = Number(e.id_equipo);
-      if (!mapa.has(id)) {
-        mapa.set(id, {
+      const idCategoria = this.idValido(e.id_categoria) ? Number(e.id_categoria) : null;
+      // Clave compuesta: permite el mismo equipo en múltiples categorías.
+      const clave = `${id}::${idCategoria ?? 'sin-cat'}`;
+      if (!mapa.has(clave)) {
+        mapa.set(clave, {
           id,
           nombre: e.nombreEquipo,
           categoria: e.categoria,
-          idCategoria: this.idValido(e.id_categoria) ? Number(e.id_categoria) : null,
+          idCategoria,
           logo: e.logo
         });
       }
@@ -604,9 +607,16 @@ async actualizarPartidos(): Promise<void> {
 
   equiposPorCategoria(partido: any): any[] {
     const idCategoria = this.idValido(partido?.categoria_id) ? Number(partido.categoria_id) : null;
-    return this.equiposDisponibles.filter((equipo) =>
-      idCategoria == null || Number(equipo.idCategoria) === idCategoria
-    );
+    if (idCategoria == null) {
+      const unicos = new Map<number, any>();
+      this.equiposDisponibles.forEach((equipo) => {
+        if (!unicos.has(Number(equipo.id))) {
+          unicos.set(Number(equipo.id), equipo);
+        }
+      });
+      return Array.from(unicos.values());
+    }
+    return this.equiposDisponibles.filter((equipo) => Number(equipo.idCategoria) === idCategoria);
   }
 
   categoriaActualNoDisponible(partido: any): boolean {
@@ -751,8 +761,14 @@ async actualizarPartidos(): Promise<void> {
 
     if (id == null || id === this.equipoNuevoId) return;
 
-    const equipo = this.buscarEquipoPorId(id);
-    if (equipo && this.idValido(equipo.id_categoria) && Number(equipo.id_categoria) !== idCategoria) {
+    // Un equipo puede existir en múltiples categorías: solo limpiar si ningún registro de ese equipo coincide.
+    const registros = this.listaOficialEquipos.filter((e: any) => Number(e.id_equipo) === id);
+    const coincideCategoria = registros.some(
+      (e: any) => this.idValido(e.id_categoria) && Number(e.id_categoria) === idCategoria
+    );
+    const tieneCategoriaConocida = registros.some((e: any) => this.idValido(e.id_categoria));
+
+    if (tieneCategoriaConocida && !coincideCategoria) {
       partido[campoId] = null;
       partido[lado] = '';
       partido[campoLogo] = '';

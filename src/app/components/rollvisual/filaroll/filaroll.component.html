@@ -19,7 +19,7 @@
 
     <div class="zona-central">
       <div class="pestana-izquierda">
-        <span class="texto-cabecera">{{ partido?.horario }} {{ partido?.categoria }}</span>
+        <span class="texto-cabecera">{{ partido?.horario }} {{ partido?.categoria?.split('-')?.[1]?.trim() || partido?.categoria }}</span>
       </div>
       
       <div class="pestana-derecha">
