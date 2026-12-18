@@ -6,16 +6,26 @@
     <option *ngFor="let team of teams" [value]="team.id">{{ team.name }}</option>
   </select>
 
-  <label for="jugador">Jugador</label>
-  <input type="text" formControlName="jugador" />
+  <label for="jugador">Jugador (ID)</label>
+  <input type="text" formControlName="jugador" placeholder="ID del jugador" />
 
   <label for="dorsal">Dorsal</label>
   <input type="number" formControlName="dorsal" min="0" />
 
-<button type="submit" [disabled]="playerExistsMessage">Registrar</button>
+  <button type="submit" [disabled]="playerExistsMessage || eliminando">Registrar</button>
 </form>
+
 <div *ngIf="playerExistsMessage" style="color: red; margin-top: 10px;">
   {{ playerExistsMessage }}
+</div>
+
+<div *ngIf="rosterExistente" style="margin-top: 10px;">
+  <p style="margin: 0 0 8px 0;">
+    Jugador: {{ rosterExistente.participants?.name }} | Equipo: {{ rosterExistente.teams?.name }} | Dorsal: {{ rosterExistente.dorsal }}
+  </p>
+  <button type="button" (click)="eliminarDelPlantel()" [disabled]="eliminando">
+    {{ eliminando ? 'Dando de baja...' : 'Dar de baja del plantel' }}
+  </button>
 </div>
 
 <!-- Si es nuevo, mostrar su info -->
@@ -32,4 +42,4 @@
 </div>
 
 
-<app-jugadores></app-jugadores>
+<app-jugadores [searchTerm]="searchJugador"></app-jugadores>

@@ -111,7 +111,7 @@ export const routes: Routes = [
 
  
   { path: ':liga/:Categoria/planteles', component: RostersComponent },
-  { path: ':liga/:Categoria/addplanteles', component: AddrostersComponent },
+  { path: ':liga/:Categoria/addplanteles', component: AddrostersComponent, canActivate: [authGuard] },
 
 
   { path: ':liga/:Categoria/equipos', component: EquiposTournamentsComponent },

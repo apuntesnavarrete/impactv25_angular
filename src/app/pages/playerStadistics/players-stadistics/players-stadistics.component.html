@@ -2,6 +2,9 @@
   Asistencias y goles prellenados desde Papeletas. Revisa y guarda cada equipo.
 </div>
 
+<div *ngIf="mensajeDorsalOk" class="alert info">{{ mensajeDorsalOk }}</div>
+<div *ngIf="mensajeDorsalError" class="alert error">{{ mensajeDorsalError }}</div>
+
 <div *ngIf="discrepanciasPapeletas.length > 0" class="discrepancias-panel discrepancias-local">
   <div class="discrepancias-header">
     <h4>Notas de Papeletas</h4>
@@ -148,7 +151,18 @@
             <span class="prellenado-badge" *ngIf="jugador.prellenado && jugador.asistio && !jugador.yaRegistrado">Prellenado</span>
           </div>
           <div class="jugador-id">ID {{ jugador.participants.id }}</div>
-          <div class="jugador-dorsal">Dorsal {{ jugador.dorsal }}</div>
+          <div class="jugador-dorsal">
+            <ng-container *ngIf="editandoRosterId === jugador.id; else dorsalHomeView">
+              <span>Dorsal</span>
+              <input type="number" min="0" [(ngModel)]="dorsalEdit" [ngModelOptions]="{standalone: true}" class="goles-input" style="max-width: 80px;" />
+              <button type="button" (click)="guardarDorsal(jugador)" [disabled]="guardandoDorsal">OK</button>
+              <button type="button" (click)="cancelarEdicionDorsal()" [disabled]="guardandoDorsal">X</button>
+            </ng-container>
+            <ng-template #dorsalHomeView>
+              <span>Dorsal {{ jugador.dorsal }}</span>
+              <button type="button" (click)="iniciarEdicionDorsal(jugador)" [disabled]="guardandoDorsal">Editar</button>
+            </ng-template>
+          </div>
           <div class="jugador-nombre" [title]="jugador.participants.name">{{ jugador.participants.name }}</div>
           <input
             type="number"
@@ -234,7 +248,18 @@
             <span class="prellenado-badge" *ngIf="jugador.prellenado && jugador.asistio && !jugador.yaRegistrado">Prellenado</span>
           </div>
           <div class="jugador-id">ID {{ jugador.participants.id }}</div>
-          <div class="jugador-dorsal">Dorsal {{ jugador.dorsal }}</div>
+          <div class="jugador-dorsal">
+            <ng-container *ngIf="editandoRosterId === jugador.id; else dorsalAwayView">
+              <span>Dorsal</span>
+              <input type="number" min="0" [(ngModel)]="dorsalEdit" [ngModelOptions]="{standalone: true}" class="goles-input" style="max-width: 80px;" />
+              <button type="button" (click)="guardarDorsal(jugador)" [disabled]="guardandoDorsal">OK</button>
+              <button type="button" (click)="cancelarEdicionDorsal()" [disabled]="guardandoDorsal">X</button>
+            </ng-container>
+            <ng-template #dorsalAwayView>
+              <span>Dorsal {{ jugador.dorsal }}</span>
+              <button type="button" (click)="iniciarEdicionDorsal(jugador)" [disabled]="guardandoDorsal">Editar</button>
+            </ng-template>
+          </div>
           <div class="jugador-nombre" [title]="jugador.participants.name">{{ jugador.participants.name }}</div>
           <input
             type="number"

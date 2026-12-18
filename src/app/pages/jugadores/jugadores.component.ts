@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, Input, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { JugadoresApiService } from '../../service/peticiones/jugadores-api.service';
 import { RouterModule } from '@angular/router';
@@ -23,6 +23,9 @@ export class JugadoresComponent implements OnInit {
   apiruta: string = environment.baseUrlPublic; // Ruta base para mostrar las imágenes
 
   searchQuery: string = ''; // Para la barra de búsqueda
+  @Input() set searchTerm(value: string) {
+    this.searchQuery = (value ?? '').toString();
+  }
   isLoggedIn = false;
 
   // 💡 Esta propiedad define las columnas que se mostrarán en el componente genérico

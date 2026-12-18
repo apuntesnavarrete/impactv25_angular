@@ -30,6 +30,9 @@
   {{ mostrarAutorizado ? 'Mostrar asistencias' : 'Mostrar autorizado a liguilla' }}
 </button>
 
+<p *ngIf="mensajeOk" style="color: green;">{{ mensajeOk }}</p>
+<p *ngIf="mensajeError" style="color: red;">{{ mensajeError }}</p>
+
 <table *ngIf="mostrarTabla">
   <thead>
     <tr>
@@ -39,20 +42,38 @@
       <th>Dorsal</th>
       <th>Goles</th>
       <th>Asistencias</th>
-            <th>Foto</th>
-
+      <th>Foto</th>
+      <th>Acciones</th>
     </tr>
   </thead>
   <tbody>
-<tr *ngFor="let item of rostersFiltrados">
-      <td>{{ item.id }}</td>
+    <tr *ngFor="let item of rostersFiltrados">
+      <td>{{ item.participantId }}</td>
       <td>{{ item.equipo }}</td>
       <td>{{ item.nombre }}</td>
-      <td>{{ item.dorsal }}</td>
+      <td>
+        <ng-container *ngIf="editandoRosterId === item.rosterId; else dorsalVista">
+          <input type="number" [(ngModel)]="dorsalEdit" min="0" style="width: 70px;" />
+        </ng-container>
+        <ng-template #dorsalVista>{{ item.dorsal }}</ng-template>
+      </td>
       <td>{{ item.goles }}</td>
       <td>{{ item.asistencias }}</td>
-   
-          <img  style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;" class="jugador_img" [src]="apiruta + '/participants/' + item.id + '.jpg'" alt="Foto del jugador" />
+      <td>
+        <img style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover;" class="jugador_img" [src]="apiruta + '/participants/' + item.participantId + '.jpg'" alt="Foto del jugador" />
+      </td>
+      <td>
+        <ng-container *ngIf="editandoRosterId === item.rosterId; else btnEditar">
+          <button (click)="guardarDorsal(item)" [disabled]="guardando">Guardar</button>
+          <button (click)="cancelarEdicion()" [disabled]="guardando">Cancelar</button>
+        </ng-container>
+        <ng-template #btnEditar>
+          <button (click)="iniciarEdicion(item)" [disabled]="eliminandoRosterId === item.rosterId">Editar dorsal</button>
+        </ng-template>
+        <button (click)="eliminarRoster(item)" [disabled]="guardando || eliminandoRosterId === item.rosterId">
+          {{ eliminandoRosterId === item.rosterId ? 'Eliminando...' : 'Eliminar' }}
+        </button>
+      </td>
     </tr>
   </tbody>
 </table>
@@ -78,15 +99,12 @@
 
 <div *ngFor="let player of rostersFiltrados" class="card_container">
     <div class="card_interna">
-      <img class="card_perfil" [src]="apiruta + '/participants/' + player.id + '.jpg'" alt="Foto del jugador" />
+      <img class="card_perfil" [src]="apiruta + '/participants/' + player.participantId + '.jpg'" alt="Foto del jugador" />
 
       <div class="card_data">
-        <a [href]="'Delete/' + player.id">
-          <h5 class="card_plante-id">Id.-{{ player.id }}
-
-              <span class="cuadro_asistencia"></span>
-          </h5>
-        </a>
+        <h5 class="card_plante-id">Id.-{{ player.participantId }}
+          <span class="cuadro_asistencia"></span>
+        </h5>
 
         <h4 class="card_nombre">{{ player.nombre }}</h4>
 
@@ -97,16 +115,29 @@
 
         <p class="card_Torneo">Torneo {{ liga }} {{ categoria }}</p>
 
-        <a [href]="'Edit/' + player.id">
-          <p class="card_Dorsal">Dorsal .- {{ player.dorsal }}</p>
-          <p *ngIf="player.fechaNacimiento" class="card_Dorsal">
-            Año .- {{ player.fechaNacimiento | date: 'yyyy' }}
-          </p>
-        </a>
+        <div class="card_Dorsal">
+          <span>Dorsal .- </span>
+          <ng-container *ngIf="editandoRosterId === player.rosterId; else dorsalCard">
+            <input type="number" [(ngModel)]="dorsalEdit" min="0" style="width: 70px;" />
+            <span data-html2canvas-ignore="true">
+              <button (click)="guardarDorsal(player)" [disabled]="guardando">Guardar</button>
+              <button (click)="cancelarEdicion()" [disabled]="guardando">Cancelar</button>
+            </span>
+          </ng-container>
+          <ng-template #dorsalCard>
+            <span>{{ player.dorsal }}</span>
+            <span data-html2canvas-ignore="true">
+              <button (click)="iniciarEdicion(player)" [disabled]="eliminandoRosterId === player.rosterId">Editar</button>
+              <button (click)="eliminarRoster(player)" [disabled]="guardando || eliminandoRosterId === player.rosterId">
+                {{ eliminandoRosterId === player.rosterId ? 'Eliminando...' : 'Eliminar' }}
+              </button>
+            </span>
+          </ng-template>
+        </div>
 
-     <p *ngIf="player.asistencias !== undefined" class="card_asistencia">
-  {{ mostrarAutorizado ? 'Autorizado a liguilla' : 'Asistencias: ' + player.asistencias }}
-</p>
+        <p *ngIf="player.asistencias !== undefined" class="card_asistencia">
+          {{ mostrarAutorizado ? 'Autorizado a liguilla' : 'Asistencias: ' + player.asistencias }}
+        </p>
       </div>
     </div>
   </div>

@@ -51,6 +51,12 @@ discrepanciasGenerales: string[] = [];
 prellenadoDesdePapeletas = false;
 discrepanciasPapeletas: string[] = [];
 private draftPartido: DraftPartidoPapeleta | null = null;
+
+editandoRosterId: number | null = null;
+dorsalEdit: number | null = null;
+guardandoDorsal = false;
+mensajeDorsalOk = '';
+mensajeDorsalError = '';
   
 
   constructor(
@@ -359,6 +365,63 @@ this.discrepanciasGenerales = respuestaIA.discrepanciasGenerales || [];
       ...jugador,
       yaRegistrado: false
     };
+  }
+
+  iniciarEdicionDorsal(jugador: any): void {
+    this.editandoRosterId = jugador?.id ?? null;
+    this.dorsalEdit = jugador?.dorsal ?? null;
+    this.mensajeDorsalOk = '';
+    this.mensajeDorsalError = '';
+  }
+
+  cancelarEdicionDorsal(): void {
+    this.editandoRosterId = null;
+    this.dorsalEdit = null;
+  }
+
+  guardarDorsal(jugador: any): void {
+    if (this.guardandoDorsal || this.editandoRosterId !== jugador?.id) {
+      return;
+    }
+
+    const dorsal = Number(this.dorsalEdit);
+    if (!Number.isFinite(dorsal) || dorsal < 0) {
+      this.mensajeDorsalError = 'Dorsal inválido.';
+      return;
+    }
+
+    const tournaments = this.idtorneo ?? jugador?.tournaments?.id ?? jugador?.tournaments;
+    const teams = jugador?.teams?.id ?? jugador?.teams;
+    const participants = jugador?.participants?.id ?? jugador?.participants;
+    if (!tournaments || !teams || !participants) {
+      this.mensajeDorsalError = 'No se pudo actualizar el dorsal (faltan datos del roster).';
+      return;
+    }
+
+    const payload = {
+      dorsal,
+      participants,
+      teams,
+      tournaments,
+      typeParticipant: jugador?.typeParticipant || 'Jugador'
+    };
+
+    this.guardandoDorsal = true;
+    this.mensajeDorsalError = '';
+    this.mensajeDorsalOk = '';
+    this.rostersService.updateRoster(jugador.id, payload).subscribe({
+      next: () => {
+        jugador.dorsal = dorsal;
+        this.guardandoDorsal = false;
+        this.mensajeDorsalOk = `Dorsal actualizado para ${jugador?.participants?.name ?? 'el jugador'}.`;
+        this.cancelarEdicionDorsal();
+      },
+      error: (err) => {
+        this.guardandoDorsal = false;
+        this.mensajeDorsalError = 'Error al actualizar el dorsal.';
+        console.error('Error al actualizar dorsal del roster:', err);
+      }
+    });
   }
 
   private marcarDraftGuardado(lado: 'local' | 'visitante'): void {

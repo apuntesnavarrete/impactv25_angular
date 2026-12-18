@@ -37,5 +37,24 @@ export class RostersService {
   return this.http.post(`${this.baseUrl}/rosters`, data, { headers });
 }
 
+  // TODO(backend): agregar PATCH /api/v1/Rosters/:id para actualización parcial (solo dorsal) y evitar enviar body completo.
+  updateRoster(id: number | string, data: any): Observable<any> {
+    const token = localStorage.getItem('token');
+    const headers = new HttpHeaders({
+      Authorization: `Bearer ${token}`
+    });
+
+    return this.http.put(`${this.baseUrl}/rosters/${id}`, data, { headers });
+  }
+
+  deleteRoster(id: number | string): Observable<any> {
+    const token = localStorage.getItem('token');
+    const headers = new HttpHeaders({
+      Authorization: `Bearer ${token}`
+    });
+
+    return this.http.delete(`${this.baseUrl}/rosters/${id}`, { headers });
+  }
+
 
 }

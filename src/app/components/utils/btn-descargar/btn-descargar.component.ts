@@ -19,9 +19,10 @@ export class BtnDescargarComponent {
     // --- CONFIGURACIÓN MEJORADA ---
     // Agregamos 'scale: 3' para triplicar los píxeles y darte la máxima resolución
     const opciones = {
-      useCORS: true, 
-      scale: 3, 
-      backgroundColor: null
+      useCORS: true,
+      scale: 3,
+      backgroundColor: null,
+      ignoreElements: (el: Element) => (el as HTMLElement).dataset?.['html2canvasIgnore'] === 'true'
     };
 
     html2canvas(element, opciones).then(canvas => {
