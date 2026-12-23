@@ -28,5 +28,14 @@ export class PartidotorneoService {
 
   return this.http.post(`${this.baseUrl}/matches`, data, { headers });
 }
+
+  updateMatch(idMatch: number, data: any): Observable<any> {
+    const token = localStorage.getItem('token');
+    const headers = {
+      Authorization: `Bearer ${token}`
+    };
+
+    return this.http.put(`${this.baseUrl}/matches/${idMatch}`, data, { headers });
+  }
 }
 

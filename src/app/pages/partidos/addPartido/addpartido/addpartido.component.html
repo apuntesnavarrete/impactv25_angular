@@ -1,4 +1,5 @@
-<p>Agrega Nuevos Partidos</p>
+<p>{{ modoEdicion ? 'Editar Partido' : 'Agrega Nuevos Partidos' }}</p>
+<p *ngIf="cargandoPartido">Cargando datos del partido...</p>
 <form [formGroup]="form" (ngSubmit)="onSubmit()">
 
     <label for="matchday">Jornada / Matchday</label>
@@ -39,11 +40,11 @@
   </select>
 </div>
 
-  <button type="submit">Submit</button>
+  <button type="submit" [disabled]="cargandoPartido">{{ modoEdicion ? 'Actualizar partido' : 'Submit' }}</button>
 </form>
 
 <div *ngIf="matchGuardado" class="resumen">
-  <h3>Partido registrado:</h3>
+  <h3>{{ modoEdicion ? 'Partido actualizado:' : 'Partido registrado:' }}</h3>
   <p>Fecha: {{ matchGuardado.date }}</p>
   <p>Jornada {{ matchGuardado.matchday }}</p>
 
@@ -58,7 +59,7 @@
 </div>
 
 <hr />
-<p>Agregar partido desde JSON</p>
+<p>{{ modoEdicion ? 'Actualizar partido desde JSON' : 'Agregar partido desde JSON' }}</p>
 
 <form #jsonForm="ngForm" (ngSubmit)="onSubmitJSON()">
   <label for="jsonInput">Pega aquí el JSON del partido:</label>
@@ -73,5 +74,5 @@
   ></textarea>
 
   <br /><br />
-  <button type="submit">Enviar partido desde JSON</button>
+  <button type="submit" [disabled]="cargandoPartido">{{ modoEdicion ? 'Actualizar partido desde JSON' : 'Enviar partido desde JSON' }}</button>
 </form>

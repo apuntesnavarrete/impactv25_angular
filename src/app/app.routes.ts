@@ -108,6 +108,7 @@ export const routes: Routes = [
 
     { path: ':liga/:Categoria/partidos', component: PartidotorneoComponent },
    { path: ':liga/:Categoria/addpartidos', component: AddpartidoComponent, canActivate: [authGuard] },
+   { path: ':liga/:Categoria/editpartidos/:idpartido', component: AddpartidoComponent, canActivate: [authGuard] },
 
  
   { path: ':liga/:Categoria/planteles', component: RostersComponent },

@@ -7,13 +7,14 @@ import { PartidotorneoService } from '../../../../service/peticiones/partidos/pa
 import { TablaGeneralService } from '../../../../service/peticiones/tablageneral/tabla-general.service';
 import { GeminiService } from '../../../../service/gemini/gemini.service';
 import { PlayersStadisticsService } from '../../../../service/peticiones/playersStadistics/players-stadistics.service';
+import { BtnDescargarComponent } from '../../../../components/utils/btn-descargar/btn-descargar.component';
 // 1. IMPORTACIONES NUEVAS
 
 
 @Component({
   selector: 'app-partidotorneo',
   standalone: true,
-  imports: [CommonModule, FormsModule,RouterModule], // Importar FormsModule
+  imports: [CommonModule, FormsModule, RouterModule, BtnDescargarComponent], // Importar FormsModule
   templateUrl: './partidotorneo.component.html',
   styleUrls: ['./partidotorneo.component.css']
 })
@@ -21,12 +22,15 @@ export class PartidotorneoComponent implements OnInit {
   liga?: string;
   categoria?: string;
   idTorneo: number | null = null;
+  torneoActual: any = null;
   partidos: any[] = [];
   searchTerm: string = ''; // Campo de búsqueda
-equipoUno: string = '';
-equipoDos: string = '';
+  equipoUno: string = '';
+  equipoDos: string = '';
+  jornadaSeleccionada: number | 'todas' = 'todas';
+  mostrarAcciones = true;
 
-// Variables para la narrativa de IA
+  // Variables para la narrativa de IA
   narrativaResultado: string = '';
   iaCargandoNarrativa: boolean = false;
 
@@ -56,12 +60,14 @@ private playerStatsService: PlayersStadisticsService,
         next: (torneos) => {
           if (torneos.length > 0) {
             const torneoMasReciente = torneos.sort((a, b) => b.idName.localeCompare(a.idName))[0];
+            this.torneoActual = torneoMasReciente;
             this.idTorneo = torneoMasReciente.id;
 
             if (this.idTorneo !== null) {
               this.partidoService.getMatchesByTorneoId(this.idTorneo).subscribe({
                 next: (data) => {
                   this.partidos = data;
+                  this.seleccionarUltimaJornada();
                 },
                 error: (err) => console.error('Error al obtener partidos:', err)
               });
@@ -78,30 +84,98 @@ private playerStatsService: PlayersStadisticsService,
   }
 
   // Método para filtrar partidos según búsqueda
-partidosFiltrados(): any[] {
-  const equipo1 = this.equipoUno.toLowerCase();
-  const equipo2 = this.equipoDos.toLowerCase();
+  partidosFiltrados(): any[] {
+    const equipo1 = this.equipoUno.toLowerCase();
+    const equipo2 = this.equipoDos.toLowerCase();
 
-  return this.partidos
-    .filter(p => {
-      const home = p.teamHome.name.toLowerCase();
-      const away = p.teamAway.name.toLowerCase();
+    return this.partidos
+      .filter(p => {
+        if (this.jornadaSeleccionada !== 'todas' && Number(p.matchday) !== Number(this.jornadaSeleccionada)) {
+          return false;
+        }
 
-      if (equipo1 && equipo2) {
-        // Solo enfrentamientos exactos entre 2 equipos (en cualquier orden)
-        return (
-          (home.includes(equipo1) && away.includes(equipo2)) ||
-          (home.includes(equipo2) && away.includes(equipo1))
-        );
-      } else if (equipo1) {
-        // Cualquier partido donde esté equipo1
-        return home.includes(equipo1) || away.includes(equipo1);
-      }
+        const home = p.teamHome.name.toLowerCase();
+        const away = p.teamAway.name.toLowerCase();
 
-      return true; // si no hay filtro, muestra todos
-    })
-    .sort((a, b) => b.matchday - a.matchday); // ordenar por jornada
-}
+        if (equipo1 && equipo2) {
+          // Solo enfrentamientos exactos entre 2 equipos (en cualquier orden)
+          return (
+            (home.includes(equipo1) && away.includes(equipo2)) ||
+            (home.includes(equipo2) && away.includes(equipo1))
+          );
+        } else if (equipo1) {
+          // Cualquier partido donde esté equipo1
+          return home.includes(equipo1) || away.includes(equipo1);
+        }
+
+        return true; // si no hay filtro, muestra todos
+      })
+      .sort((a, b) => b.matchday - a.matchday || Number(b.id) - Number(a.id)); // ordenar por jornada
+  }
+
+  jornadasDisponibles(): number[] {
+    return Array.from(
+      new Set(
+        this.partidos
+          .map((p: any) => Number(p.matchday))
+          .filter((j: number) => !Number.isNaN(j))
+      )
+    ).sort((a, b) => b - a);
+  }
+
+  seleccionarUltimaJornada(): void {
+    const jornadas = this.jornadasDisponibles();
+    this.jornadaSeleccionada = jornadas.length > 0 ? jornadas[0] : 'todas';
+  }
+
+  obtenerNombreTorneo(): string {
+    if (!this.torneoActual) return this.categoria || 'Sin torneo';
+    return this.torneoActual.idName || this.torneoActual.nombre || this.torneoActual.name || `Torneo ${this.torneoActual.id ?? ''}`.trim();
+  }
+
+  obtenerFechaUltimaJornada(): string {
+    const jornada = this.obtenerJornadaMostrada();
+    if (jornada == null) return 'Sin fecha';
+
+    const fechas = this.partidos
+      .filter((p: any) => Number(p.matchday) === Number(jornada) && p.date)
+      .map((p: any) => String(p.date).substring(0, 10))
+      .sort();
+
+    if (fechas.length === 0) return 'Sin fecha';
+    const primera = fechas[0];
+    const ultima = fechas[fechas.length - 1];
+    return primera === ultima ? primera : `${primera} al ${ultima}`;
+  }
+
+  obtenerJornadaMostrada(): number | null {
+    if (this.jornadaSeleccionada !== 'todas') return Number(this.jornadaSeleccionada);
+    const jornadas = this.jornadasDisponibles();
+    return jornadas.length > 0 ? jornadas[0] : null;
+  }
+
+  obtenerEtiquetaJornada(): string {
+    if (this.jornadaSeleccionada === 'todas') return 'Todas';
+    return `Jornada ${this.jornadaSeleccionada}`;
+  }
+
+  get nombreArchivoCaptura(): string {
+    const liga = this.normalizarNombreArchivo(this.liga || 'liga');
+    const categoria = this.normalizarNombreArchivo(this.categoria || 'categoria');
+    const jornada = this.jornadaSeleccionada === 'todas'
+      ? 'todas'
+      : `jornada-${this.jornadaSeleccionada}`;
+    return `partidos_${liga}_${categoria}_${jornada}`;
+  }
+
+  private normalizarNombreArchivo(valor: string): string {
+    return valor
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'archivo';
+  }
 
 // Lógica reutilizable para extraer el historial de enfrentamientos
   obtenerHistorialEquipos(partido: any) {
