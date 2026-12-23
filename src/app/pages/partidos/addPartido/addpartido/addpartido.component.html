@@ -1,78 +1,100 @@
-<p>{{ modoEdicion ? 'Editar Partido' : 'Agrega Nuevos Partidos' }}</p>
-<p *ngIf="cargandoPartido">Cargando datos del partido...</p>
-<form [formGroup]="form" (ngSubmit)="onSubmit()">
+<div class="addpartido-layout">
+  <section class="form-col">
+    <p>{{ modoEdicion ? 'Editar Partido' : 'Agrega Nuevos Partidos' }}</p>
+    <p *ngIf="cargandoPartido">Cargando datos del partido...</p>
 
-    <label for="matchday">Jornada / Matchday</label>
-<input type="number" formControlName="matchday" min="1" />
+    <form [formGroup]="form" (ngSubmit)="onSubmit()">
 
-<label for="date">Fecha de partido</label>
-  <input type="date" formControlName="date" />
+      <label for="matchday">Jornada / Matchday</label>
+      <input type="number" formControlName="matchday" min="1" (change)="onJornadaManual()" />
 
- <label for="teamHome">Equipo Local</label>
-<select formControlName="teamHome">
-  <option *ngFor="let team of teams" [value]="team.id">{{ team.name }}</option>
-</select>
+      <label for="date">Fecha de partido</label>
+      <input type="date" formControlName="date" />
+      <small *ngIf="!modoEdicion">La jornada se sugiere por semana (misma semana = misma jornada). Si la cambias manualmente, ya no se recalcula.</small>
 
-  <label for="localgoals">Goles Local</label>
-  <input type="number" formControlName="localgoals" />
+      <label for="teamHome">Equipo Local</label>
+      <select formControlName="teamHome">
+        <option *ngFor="let team of teams" [value]="team.id">{{ team.name }}</option>
+      </select>
 
-  <label for="visitangoals">Goles Visitante</label>
-  <input type="number" formControlName="visitangoals" />
+      <label for="localgoals">Goles Local</label>
+      <input type="number" formControlName="localgoals" />
 
+      <label for="visitangoals">Goles Visitante</label>
+      <input type="number" formControlName="visitangoals" />
 
-<label for="teamAway">Equipo Visitante</label>
-<select formControlName="teamAway">
-  <option *ngFor="let team of teams" [value]="team.id">{{ team.name }}</option>
-</select>
+      <label for="teamAway">Equipo Visitante</label>
+      <select formControlName="teamAway">
+        <option *ngFor="let team of teams" [value]="team.id">{{ team.name }}</option>
+      </select>
 
+      <div *ngIf="form.value.localgoals === form.value.visitangoals">
+        <label for="ganadorDesempate">Ganador por desempate</label>
+        <select formControlName="ganadorDesempate">
+          <option [value]="null">-- Selecciona --</option>
+          <option value="local">Local</option>
+          <option value="visitante">Visitante</option>
+        </select>
+      </div>
 
-  
+      <button type="submit" [disabled]="cargandoPartido">{{ modoEdicion ? 'Actualizar partido' : 'Submit' }}</button>
+    </form>
 
+    <div *ngIf="matchGuardado" class="resumen">
+      <h3>{{ modoEdicion ? 'Partido actualizado:' : 'Partido registrado:' }}</h3>
+      <p>Fecha: {{ matchGuardado.date }}</p>
+      <p>Jornada {{ matchGuardado.matchday }}</p>
 
+      <p>Local: {{ getTeamNameById(matchGuardado.teamHome) }}</p>
+      <p>Goles: {{ matchGuardado.localgoals }}</p>
+      <p>Puntos local: {{ matchGuardado.pointsLocal }}</p>
 
+      <p>Visitante: {{ getTeamNameById(matchGuardado.teamAway) }}</p>
+      <p>Goles: {{ matchGuardado.visitangoals }}</p>
+      <p>Puntos visitante: {{ matchGuardado.pointsVisitan }}</p>
+    </div>
 
-<div *ngIf="form.value.localgoals === form.value.visitangoals">
-  <label for="ganadorDesempate">Ganador por desempate</label>
-  <select formControlName="ganadorDesempate">
-    <option [value]="null">-- Selecciona --</option>
-    <option value="local">Local</option>
-    <option value="visitante">Visitante</option>
-  </select>
+    <hr />
+    <p>{{ modoEdicion ? 'Actualizar partido desde JSON' : 'Agregar partido desde JSON' }}</p>
+
+    <form #jsonForm="ngForm" (ngSubmit)="onSubmitJSON()">
+      <label for="jsonInput">Pega aquí el JSON del partido:</label>
+      <textarea
+        id="jsonInput"
+        [(ngModel)]="jsonInput"
+        name="jsonInput"
+        rows="10"
+        cols="50"
+        placeholder='{"teamHome":12,"teamAway":15,"date":"2025-10-15","matchday":1,"localgoals":3,"visitangoals":1,"ganadorDesempate":null}'
+        required
+      ></textarea>
+
+      <br /><br />
+      <button type="submit" [disabled]="cargandoPartido">{{ modoEdicion ? 'Actualizar partido desde JSON' : 'Enviar partido desde JSON' }}</button>
+    </form>
+  </section>
+
+  <aside class="ultimos-col">
+    <div class="ultimos-header">
+      <h3 class="ultimos-title">Últimos partidos</h3>
+      <span class="ultimos-count" *ngIf="ultimosPartidos.length > 0">{{ ultimosPartidos.length }}</span>
+    </div>
+    <p class="ultimos-empty" *ngIf="ultimosPartidos.length === 0">Aún no hay partidos cargados para este torneo.</p>
+
+    <article class="match-card" *ngFor="let m of ultimosPartidos" [class.reciente]="esReciente(m)">
+      <div class="match-card-head">
+        <span class="match-card-meta">J{{ m.matchday ?? m.jornada ?? '-' }} · {{ (m.date || '').toString().slice(0, 10) || 'Sin fecha' }}</span>
+        <button type="button" class="btn-mini-edit" (click)="editarPartido(m)" [disabled]="!m?.id">Editar</button>
+      </div>
+      <div class="match-card-teams">
+        <span class="team-name">{{ teamName(m, 'home') }}</span>
+        <span class="vs">vs</span>
+        <span class="team-name">{{ teamName(m, 'away') }}</span>
+      </div>
+      <div class="match-card-score">
+        <span class="score">{{ golesDe(m, 'home') }} - {{ golesDe(m, 'away') }}</span>
+        <span class="badge-reciente" *ngIf="esReciente(m)">Guardado</span>
+      </div>
+    </article>
+  </aside>
 </div>
-
-  <button type="submit" [disabled]="cargandoPartido">{{ modoEdicion ? 'Actualizar partido' : 'Submit' }}</button>
-</form>
-
-<div *ngIf="matchGuardado" class="resumen">
-  <h3>{{ modoEdicion ? 'Partido actualizado:' : 'Partido registrado:' }}</h3>
-  <p>Fecha: {{ matchGuardado.date }}</p>
-  <p>Jornada {{ matchGuardado.matchday }}</p>
-
-
-  <p>Local: {{ getTeamNameById(matchGuardado.teamHome) }}</p>
-    <p>Goles: {{ matchGuardado.localgoals }}</p>
- <p>Puntos local: {{ matchGuardado.pointsLocal }}</p>
-
-  <p>Visitante: {{ getTeamNameById(matchGuardado.teamAway) }}</p>
-  <p>Goles: {{ matchGuardado.visitangoals }}</p>
-    <p>Puntos visitante: {{ matchGuardado.pointsVisitan }}</p>
-</div>
-
-<hr />
-<p>{{ modoEdicion ? 'Actualizar partido desde JSON' : 'Agregar partido desde JSON' }}</p>
-
-<form #jsonForm="ngForm" (ngSubmit)="onSubmitJSON()">
-  <label for="jsonInput">Pega aquí el JSON del partido:</label>
-  <textarea
-    id="jsonInput"
-    [(ngModel)]="jsonInput"
-    name="jsonInput"
-    rows="10"
-    cols="50"
-    placeholder='{"teamHome":12,"teamAway":15,"date":"2025-10-15","matchday":1,"localgoals":3,"visitangoals":1,"ganadorDesempate":null}'
-    required
-  ></textarea>
-
-  <br /><br />
-  <button type="submit" [disabled]="cargandoPartido">{{ modoEdicion ? 'Actualizar partido desde JSON' : 'Enviar partido desde JSON' }}</button>
-</form>

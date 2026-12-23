@@ -11,6 +11,7 @@ import { GeminiService } from '../../service/gemini/gemini.service';
 import { TournamentsApiService } from '../../service/peticiones/torneos/torneos.service';
 import { PartidotorneoService } from '../../service/peticiones/partidos/partidotorneo.service';
 import { ActivatedRoute } from '@angular/router';
+import { sugerirJornada } from '../../utils/jornada.utils';
 
 @Component({
   selector: 'app-rollvisual',
@@ -413,29 +414,29 @@ ngOnInit(): void {
     const categorias = this.obtenerCategoriasDelRol();
     if (categorias.length === 0) return;
 
-    const jornadas = new Map<number, number>();
+    const matchesPorCategoria = new Map<number, any[]>();
     await Promise.all(
       categorias.map(async (categoriaId) => {
         try {
           const respuesta = await firstValueFrom(
             this.partidoService.getMatchesByTorneoId(categoriaId)
           );
-          const matches = Array.isArray(respuesta) ? respuesta : [];
-          const maxJornada = matches.reduce(
-            (max, match) => Math.max(max, Number(match?.matchday) || 0),
-            0
-          );
-          jornadas.set(categoriaId, maxJornada + 1);
+          matchesPorCategoria.set(categoriaId, Array.isArray(respuesta) ? respuesta : []);
         } catch (error) {
           console.error(`No se pudo calcular la jornada de la categoría ${categoriaId}`, error);
+          matchesPorCategoria.set(categoriaId, []);
         }
       })
     );
 
     this.recorrerPartidos((partido) => {
       if (partido.jornadaManual) return;
-      const sugerida = jornadas.get(Number(partido.categoria_id));
-      if (sugerida != null) partido.jornada = sugerida;
+      const categoriaId = Number(partido.categoria_id);
+      if (!Number.isInteger(categoriaId) || categoriaId <= 0) return;
+      const matches = matchesPorCategoria.get(categoriaId) ?? [];
+      // Calcula por partido (fecha + semana calendario de la liga) para que
+      // juegos de la misma semana conserven la misma jornada.
+      partido.jornada = sugerirJornada(matches, partido.fecha, this.liga);
     });
   }
 

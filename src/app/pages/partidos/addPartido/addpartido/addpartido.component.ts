@@ -1,10 +1,11 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { TournamentsApiService } from '../../../../service/peticiones/torneos/torneos.service';
 import { EquiposApiService } from '../../../../service/peticiones/teams/teams.service';
 import { PartidotorneoService } from '../../../../service/peticiones/partidos/partidotorneo.service';
+import { fechaDefaultParaLiga, sugerirJornada } from '../../../../utils/jornada.utils';
 
 @Component({
   selector: 'app-addpartido',
@@ -23,10 +24,13 @@ export class AddpartidoComponent implements OnInit {
   idPartido: number | null = null;
   modoEdicion = false;
   cargandoPartido = false;
+  matchesTorneo: any[] = [];
+  jornadaManual = false;
 
   constructor(
     private fb: FormBuilder,
     private route: ActivatedRoute,
+    private router: Router,
     private tournamentService: TournamentsApiService,
     private equiposService: EquiposApiService,
     private partidoService: PartidotorneoService
@@ -50,6 +54,12 @@ export class AddpartidoComponent implements OnInit {
       ganadorDesempate: [null]
     });
 
+    // Recalcula jornada cuando cambia la fecha (solo en alta y si el usuario no la fijó manualmente).
+    this.form.get('date')?.valueChanges.subscribe((fecha) => {
+      if (this.modoEdicion || this.jornadaManual) return;
+      this.aplicarJornadaSugerida(fecha);
+    });
+
     if (this.liga && this.categoria) {
       this.tournamentService.getTournamentsByLeagueAndCategory(this.liga, this.categoria).subscribe({
         next: (torneos: any[]) => {
@@ -61,9 +71,7 @@ export class AddpartidoComponent implements OnInit {
               this.equiposService.getTeamsByTournaments(this.idTorneo.toString()).subscribe({
                 next: (res: any[]) => {
                   this.teams = res.map((t: any) => t.teams);
-                  if (this.modoEdicion && this.idPartido) {
-                    this.cargarPartido(this.idPartido);
-                  }
+                  this.cargarMatchesYTorneo(this.idTorneo as number);
                 },
                 error: (err) => console.error('Error al obtener equipos:', err)
               });
@@ -108,6 +116,8 @@ export class AddpartidoComponent implements OnInit {
           visitangoals,
           ganadorDesempate
         });
+        // En edición se respeta la jornada del partido (no recalcular automáticamente).
+        this.jornadaManual = true;
 
         // Mantener el torneo original del partido si viene en la respuesta
         const torneoMatch = match.tournaments?.id ?? match.tournaments ?? null;
@@ -122,6 +132,44 @@ export class AddpartidoComponent implements OnInit {
         this.cargandoPartido = false;
       }
     });
+  }
+
+  private cargarMatchesYTorneo(idTorneo: number): void {
+    this.partidoService.getMatchesByTorneoId(idTorneo).subscribe({
+      next: (matches: any[]) => {
+        this.matchesTorneo = Array.isArray(matches) ? matches : [];
+        if (this.modoEdicion && this.idPartido) {
+          this.cargarPartido(this.idPartido);
+        } else {
+          // Alta: fecha por defecto según liga (AGUIGOL/PRO=hoy, ED=sábado de la semana) y jornada sugerida.
+          const fechaDefault = fechaDefaultParaLiga(this.liga);
+          this.form.patchValue({ date: fechaDefault }, { emitEvent: false });
+          this.aplicarJornadaSugerida(fechaDefault);
+        }
+      },
+      error: (err) => {
+        console.error('Error al obtener partidos del torneo:', err);
+        this.matchesTorneo = [];
+        if (this.modoEdicion && this.idPartido) {
+          this.cargarPartido(this.idPartido);
+        } else {
+          const fechaDefault = fechaDefaultParaLiga(this.liga);
+          this.form.patchValue({ date: fechaDefault }, { emitEvent: false });
+          this.aplicarJornadaSugerida(fechaDefault);
+        }
+      }
+    });
+  }
+
+  private aplicarJornadaSugerida(fecha: unknown): void {
+    if (this.modoEdicion || this.jornadaManual) return;
+    const jornada = sugerirJornada(this.matchesTorneo, fecha, this.liga);
+    this.form.patchValue({ matchday: jornada }, { emitEvent: false });
+  }
+
+  onJornadaManual(): void {
+    // El usuario fijó la jornada explícitamente: no sobreescribir al cambiar fecha.
+    this.jornadaManual = true;
   }
 
   private normalizarFecha(fecha: any): string | null {
@@ -198,7 +246,23 @@ export class AddpartidoComponent implements OnInit {
     this.partidoService.createMatch(finalData).subscribe({
       next: (res) => {
         this.matchGuardado = res;
-        this.form.reset({ matchday: 1 });
+        // Incluir el creado para que la siguiente sugerencia considere esta semana/jornada.
+        const creado = (res && typeof res === 'object') ? { ...finalData, ...res } : { ...finalData };
+        this.matchesTorneo = [...this.matchesTorneo, creado];
+
+        // Conservar fecha y jornada (aunque se hayan modificado) mientras la ventana siga abierta;
+        // solo limpiar los campos del partido para capturar el siguiente.
+        const fechaActual = this.form.get('date')?.value ?? fechaDefaultParaLiga(this.liga);
+        const jornadaActual = this.form.get('matchday')?.value ?? sugerirJornada(this.matchesTorneo, fechaActual, this.liga);
+        this.form.reset({
+          teamHome: null,
+          teamAway: null,
+          date: fechaActual,
+          matchday: jornadaActual,
+          localgoals: null,
+          visitangoals: null,
+          ganadorDesempate: null
+        }, { emitEvent: false });
       },
       error: (err) => {
         console.error('Error al guardar el partido:', err);
@@ -210,6 +274,56 @@ export class AddpartidoComponent implements OnInit {
   getTeamNameById(id: number | string): string {
     const team = this.teams.find((t: any) => t.id === Number(id));
     return team ? team.name : 'Equipo no encontrado';
+  }
+
+  get ultimosPartidos(): any[] {
+    return [...this.matchesTorneo]
+      .sort((a: any, b: any) => {
+        const fechaA = this.normalizarFecha(a?.date) ?? '';
+        const fechaB = this.normalizarFecha(b?.date) ?? '';
+        if (fechaA !== fechaB) return fechaB.localeCompare(fechaA);
+        const jornadaA = Number(a?.matchday ?? a?.jornada ?? 0);
+        const jornadaB = Number(b?.matchday ?? b?.jornada ?? 0);
+        if (jornadaA !== jornadaB) return jornadaB - jornadaA;
+        return Number(b?.id ?? 0) - Number(a?.id ?? 0);
+      })
+      .slice(0, 5);
+  }
+
+  teamId(match: any, lado: 'home' | 'away'): number | null {
+    const raw = lado === 'home'
+      ? (match?.teamHome?.id ?? match?.teamHome ?? match?.homeTeam?.id)
+      : (match?.teamAway?.id ?? match?.teamAway ?? match?.awayTeam?.id);
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  teamName(match: any, lado: 'home' | 'away'): string {
+    const directo = lado === 'home'
+      ? (match?.teamHome?.name ?? match?.homeTeam?.name ?? match?.homeName)
+      : (match?.teamAway?.name ?? match?.awayTeam?.name ?? match?.awayName);
+    if (typeof directo === 'string' && directo.trim()) return directo;
+    const id = this.teamId(match, lado);
+    return id != null ? this.getTeamNameById(id) : 'Equipo';
+  }
+
+  golesDe(match: any, lado: 'home' | 'away'): number {
+    const raw = lado === 'home'
+      ? (match?.localgoals ?? match?.localGoals ?? 0)
+      : (match?.visitangoals ?? match?.visitGoals ?? 0);
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  esReciente(match: any): boolean {
+    const id = Number(match?.id);
+    return !!id && id === Number(this.matchGuardado?.id);
+  }
+
+  editarPartido(match: any): void {
+    const id = Number(match?.id);
+    if (!id || !this.liga || !this.categoria) return;
+    this.router.navigate(['/', this.liga, this.categoria, 'editpartidos', id]);
   }
 
   /** Enviar un partido usando un JSON ya armado */

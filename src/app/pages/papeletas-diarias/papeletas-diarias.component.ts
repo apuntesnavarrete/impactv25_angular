@@ -10,6 +10,7 @@ import { PlayersStadisticsService } from '../../service/peticiones/playersStadis
 import { EquiposApiService } from '../../service/peticiones/teams/teams.service';
 import { TournamentsApiService } from '../../service/peticiones/torneos/torneos.service';
 import { PapeletasDraftService } from '../../service/papeletas/papeletas-draft.service';
+import { sugerirJornada } from '../../utils/jornada.utils';
 
 interface PartidoProgramado {
   key: string;
@@ -429,8 +430,10 @@ export class PapeletasDiariasComponent implements OnInit {
 
       this.revision.forEach((r) => {
         if (!r.jornadaDesdeRol) {
-          r.matchday = this.jornadasPorCategoria[r.categoriaId] ?? 1;
-          r.esPractica = false;
+          const matches = this.matchesExistentesPorCategoria[r.categoriaId] || [];
+          // Agrupa por semana calendario de la liga: misma semana => misma jornada.
+          r.matchday = sugerirJornada(matches, r.fecha || this.fechaSeleccionada, this.liga);
+          r.esPractica = Number(r.matchday) === 0;
         }
         this.detectarExistente(r);
       });
@@ -605,7 +608,15 @@ export class PapeletasDiariasComponent implements OnInit {
   }
 
   aplicarFechaATodos(): void {
-    this.revision.forEach((r) => (r.fecha = this.fechaSeleccionada));
+    this.revision.forEach((r) => {
+      r.fecha = this.fechaSeleccionada;
+      if (!r.jornadaDesdeRol && !r.procesado && r.matchCreadoId == null) {
+        const matches = this.matchesExistentesPorCategoria[r.categoriaId] || [];
+        r.matchday = sugerirJornada(matches, r.fecha, this.liga);
+        r.esPractica = Number(r.matchday) === 0;
+        this.detectarExistente(r);
+      }
+    });
   }
 
   onMatchdayChange(p: RevisionPartido): void {
