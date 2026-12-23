@@ -61,11 +61,17 @@
     </div>
   </div>
 
-  <div id="partidos-captura" class="capture-area" [class.capture-mode]="!mostrarAcciones">
+  <div id="partidos-captura" class="capture-area" [class.capture-mode]="!mostrarAcciones" [ngStyle]="estilosTema">
     <div class="page-header">
       <div class="page-header-main">
-        <p class="eyebrow">Partidos</p>
-        <h2 class="page-title">{{ liga }} · {{ categoria }}</h2>
+        <div class="header-brand" *ngIf="logoLigaUrl">
+          <img *ngIf="logoLigaCargado" [src]="logoLigaUrl" [alt]="'Escudo ' + liga" (error)="onLogoLigaError()" />
+          <span *ngIf="!logoLigaCargado" class="logo-initials">{{ inicialesLiga }}</span>
+        </div>
+        <div>
+          <p class="eyebrow">Partidos</p>
+          <h2 class="page-title">{{ liga }} · {{ categoria }}</h2>
+        </div>
       </div>
       <div class="header-meta">
         <div class="meta-chip meta-chip-wide">

@@ -8,6 +8,8 @@ import { TablaGeneralService } from '../../../../service/peticiones/tablageneral
 import { GeminiService } from '../../../../service/gemini/gemini.service';
 import { PlayersStadisticsService } from '../../../../service/peticiones/playersStadistics/players-stadistics.service';
 import { BtnDescargarComponent } from '../../../../components/utils/btn-descargar/btn-descargar.component';
+import { environment } from '../../../../../environments/environment';
+import { getTemaLiga, LigaTheme } from '../../../../config/ligas-theme.config';
 // 1. IMPORTACIONES NUEVAS
 
 
@@ -29,6 +31,8 @@ export class PartidotorneoComponent implements OnInit {
   equipoDos: string = '';
   jornadaSeleccionada: number | 'todas' = 'todas';
   mostrarAcciones = true;
+  apiruta = environment.baseUrlPublic;
+  logoLigaCargado = true;
 
   // Variables para la narrativa de IA
   narrativaResultado: string = '';
@@ -157,6 +161,41 @@ private playerStatsService: PlayersStadisticsService,
   obtenerEtiquetaJornada(): string {
     if (this.jornadaSeleccionada === 'todas') return 'Todas';
     return `Jornada ${this.jornadaSeleccionada}`;
+  }
+
+  get temaLiga(): LigaTheme {
+    return getTemaLiga(this.liga);
+  }
+
+  get estilosTema(): Record<string, string> {
+    const t = this.temaLiga;
+    return {
+      '--liga-header-bg': t.headerBg,
+      '--liga-header-text': t.headerText,
+      '--liga-header-subtext': t.headerSubtext,
+      '--liga-head-bg': t.tableHeadBg,
+      '--liga-head-text': t.tableHeadText,
+      '--liga-row-alt': t.rowAltBg,
+      '--liga-row-hover': t.rowHoverBg,
+      '--liga-accent': t.accent,
+      '--liga-chip-bg': t.chipBg,
+      '--liga-chip-border': t.chipBorder
+    };
+  }
+
+  get logoLigaUrl(): string | null {
+    const logo = this.temaLiga.logo;
+    if (!logo) return null;
+    if (logo.startsWith('http://') || logo.startsWith('https://')) return logo;
+    return `${this.apiruta}/teams/${logo}`;
+  }
+
+  onLogoLigaError(): void {
+    this.logoLigaCargado = false;
+  }
+
+  get inicialesLiga(): string {
+    return (this.liga || '?').slice(0, 3).toUpperCase();
   }
 
   get nombreArchivoCaptura(): string {
