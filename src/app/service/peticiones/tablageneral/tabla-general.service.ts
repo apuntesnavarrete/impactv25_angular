@@ -13,4 +13,8 @@ export class TablaGeneralService {
   getTablaGeneralById(idtorneo: number) {
     return this.http.get(`${this.baseUrl}/tablageneral/${idtorneo}`);
   }
+
+  getTablaGeneralByIdtorneoAndJornada(idtorneo: number, jornada: number) {
+    return this.http.get(`${this.baseUrl}/tablageneral/${idtorneo}/jornada/${jornada}`);
+  }
 }

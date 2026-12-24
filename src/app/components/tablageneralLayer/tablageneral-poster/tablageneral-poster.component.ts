@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input } from '@angular/core';
 import { environment } from '../../../../environments/environment';
+import { getTemaPoster } from '../../../config/ligas-theme.config';
 
 type ResultadoRacha = 'V' | 'E' | 'D' | 'N';
 
@@ -20,6 +21,25 @@ export class TablaGeneralPosterComponent {
   @Input() cancha = 'Canchas las gemelas';
 
   apiruta = environment.baseUrlPublic;
+
+  get estilosTema(): Record<string, string> {
+    const t = getTemaPoster(this.liga);
+    return {
+      '--poster-bg': t.background,
+      '--poster-shadow': t.shadow,
+      '--poster-text': t.text,
+      '--poster-title': t.title,
+      '--poster-fecha': t.fecha,
+      '--poster-border': t.border,
+      '--poster-cell-border': t.cellBorder,
+      '--poster-head-bg': t.headBg,
+      '--poster-head-border': t.headBorder,
+      '--poster-head-text': t.headText,
+      '--poster-row-bg': t.rowBg,
+      '--poster-row-alt': t.rowAltBg,
+      '--poster-dots': t.dots
+    };
+  }
 
   getDF(equipo: any): number {
     return (equipo.goles ?? 0) - (equipo.golesRecibidos ?? 0);

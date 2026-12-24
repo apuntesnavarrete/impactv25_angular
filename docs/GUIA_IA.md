@@ -156,7 +156,7 @@ src/
 | Participante / Jugador | Persona (`/participants`). Los rosters lo referencian. | Person (`/participants`). Rosters reference it. |
 | Roster / Plantel | Lista de jugadores de un equipo en un torneo (`/rosters`). | Players list of a team in a tournament (`/rosters`). |
 | Partido | Match (`/matches`) con `teamHome`, `teamAway`, goles, `tournaments`, `pointsLocal`, `pointsVisitan`. | Match (`/matches`) with `teamHome`, `teamAway`, goals, `tournaments`, `pointsLocal`, `pointsVisitan`. |
-| Tabla general | Clasificación por torneo (`/tablageneral/{id}`). | Standings per tournament (`/tablageneral/{id}`). |
+| Tabla general | Clasificación por torneo (`/tablageneral/{id}`) o acumulada hasta una jornada (`/tablageneral/{id}/jornada/{jornada}`). | Standings per tournament (`/tablageneral/{id}`) or cumulative up to a matchday (`/tablageneral/{id}/jornada/{jornada}`). |
 | Goleo | Goleadores por torneo/mes/liga (`/goleo/...`). | Top scorers by tournament/month/league (`/goleo/...`). |
 | Asistencia | Asistencias (pases de gol) por torneo/mes/liga (`/goleo/asistencias...`). | Assists by tournament/month/league (`/goleo/asistencias...`). |
 | Estadísticas de jugador | Registros por partido (`/PlayerStatistics`). | Per-match records (`/PlayerStatistics`). |
@@ -253,7 +253,8 @@ src/
 | | `getAllPlayerStats` | `GET /PlayerStatistics` | |
 | | `getPlayerStatsByTournamentId` | `GET /PlayerStatistics/tournament/{id}` | |
 | | `getPlayerStatsByMatchId` | `GET /PlayerStatistics/partido/{id}` | |
-| `TablaGeneralService` | `getTablaGeneralById` | `GET /tablageneral/{idtorneo}` | |
+| `TablaGeneralService` | `getTablaGeneralById` | `GET /tablageneral/{idtorneo}` | Tabla acumulada final |
+| | `getTablaGeneralByIdtorneoAndJornada` | `GET /tablageneral/{idtorneo}/jornada/{jornada}` | Tabla acumulada hasta esa jornada (`jornada >= 1`); el orden del array da la posición |
 | `GoleadoresService` | `getGoleadoresByTorneo` | `GET /goleo/{idTorneo}` | |
 | | `getGoleadoresMesPorLiga` | `GET /goleo/goleadores-mes/{anio}/{mes}/liga/{liga}` | |
 | | `getGoleadoresMesPorTorneo` | `GET /goleo/goleadores-mes/{anio}/{mes}/{idTorneo}` | |

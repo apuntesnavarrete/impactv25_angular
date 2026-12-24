@@ -2,6 +2,25 @@
   
 </app-menu-categoria>
 
+<section class="jornada-panel" *ngIf="idTorneo">
+  <label for="select-jornada">Tabla a mostrar</label>
+  <select
+    id="select-jornada"
+    [(ngModel)]="jornadaSeleccionada"
+    (ngModelChange)="cargarTabla()"
+    [disabled]="cargandoTabla"
+  >
+    <option value="actual">Actual / Última jornada</option>
+    <option *ngFor="let j of jornadasDisponibles" [ngValue]="j">Jornada {{ j }}</option>
+  </select>
+
+  <span class="jornada-estado" *ngIf="cargandoTabla">Cargando tabla…</span>
+  <span class="jornada-info" *ngIf="!cargandoTabla && jornadaMostrada">
+    Mostrando tabla hasta la jornada {{ jornadaMostrada }}
+    <ng-container *ngIf="!referenciaCargada">· flechas vs. jornada anterior</ng-container>
+  </span>
+</section>
+
 <app-btn-descargar
   *ngIf="clasificacion.length > 0"
   targetId="tabla-general-poster"
@@ -19,7 +38,10 @@
 </div>
 
 <section class="referencia-panel" *ngIf="clasificacion.length > 0">
-  <h3>Comparar posiciones con una tabla anterior</h3>
+  <h3>Comparación manual con una tabla anterior (JSON / local)</h3>
+  <p class="referencia-ayuda">
+    Si no cargas una referencia manual, las flechas se calculan automáticamente contra la jornada anterior del backend.
+  </p>
 
   <div class="referencia-acciones">
     <label class="referencia-archivo">

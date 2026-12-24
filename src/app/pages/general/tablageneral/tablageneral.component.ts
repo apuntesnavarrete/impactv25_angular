@@ -1,6 +1,9 @@
 import { Component, OnInit } from '@angular/core';
 import { TablaGeneralService } from '../../../service/peticiones/tablageneral/tabla-general.service';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { forkJoin, of } from 'rxjs';
+import { catchError, map, tap } from 'rxjs/operators';
 import { TablaGeneralLayerComponent } from '../../../components/tablageneralLayer/tablageneral-layer/tablageneral-layer.component';
 import { TablaGeneralPosterComponent } from '../../../components/tablageneralLayer/tablageneral-poster/tablageneral-poster.component';
 import { BtnDescargarComponent } from '../../../components/utils/btn-descargar/btn-descargar.component';
@@ -34,12 +37,13 @@ interface ClasificacionRow {
 @Component({
   selector: 'app-tablageneral',
   standalone: true,
-  imports: [CommonModule, TablaGeneralLayerComponent, TablaGeneralPosterComponent, BtnDescargarComponent, MenuCategoriaComponent],
+  imports: [CommonModule, FormsModule, TablaGeneralLayerComponent, TablaGeneralPosterComponent, BtnDescargarComponent, MenuCategoriaComponent],
   templateUrl: './tablageneral.component.html',
   styleUrls: ['./tablageneral.component.css']
 })
 export class TablageneralComponent implements OnInit {
   clasificacion: ClasificacionRow[] = [];
+  tablaAnteriorBackend: ClasificacionRow[] = [];
   idTorneo: number | null = null;
   mostrarJson: boolean = false; // 👈 nueva variable
   mostrarTablaSimple: boolean = false;
@@ -47,6 +51,9 @@ export class TablageneralComponent implements OnInit {
   categoria?: string;
   nombreArchivo: string = 'tabla-general';
   jornada: number | null = null;
+  jornadaSeleccionada: number | 'actual' = 'actual';
+  jornadasDisponibles: number[] = [];
+  cargandoTabla = false;
   fecha: string = '';
   referenciaClasificacion: ClasificacionRow[] = [];
   referenciaNombre = '';
@@ -59,6 +66,8 @@ export class TablageneralComponent implements OnInit {
   referenciaError = '';
   private partidos: any[] = [];
   private partidosDisponibles = false;
+  private equiposTorneoIds: number[] | null = null;
+  private peticionTablaId = 0;
 
   constructor(
     private tablaService: TablaGeneralService,
@@ -133,7 +142,6 @@ export class TablageneralComponent implements OnInit {
 
           this.cargarReferenciaLocal(true);
           this.obtenerPartidosDelTorneo(id);
-          this.obtenerClasificacionFiltrada(id);
         } else {
           console.warn('No se encontró torneo para:', liga, categoria);
         }
@@ -144,36 +152,111 @@ export class TablageneralComponent implements OnInit {
     });
   }
 
-  private obtenerClasificacionFiltrada(idTorneo: number): void {
-    this.tablaService.getTablaGeneralById(idTorneo).subscribe({
-      next: (data: any) => {
-        const filas = data as ClasificacionRow[];
-        this.equiposService.getTeamsByTournaments(String(idTorneo)).subscribe({
-          next: (equipos: any) => {
-            const idsEquiposTorneo = equipos
-              .map((e: any) => e.teams?.id)
-              .filter((id: any) => id !== undefined && id !== null)
-              .map(Number);
+  get jornadaMostrada(): number | null {
+    return this.jornadaSeleccionada === 'actual' ? this.jornada : this.jornadaSeleccionada;
+  }
 
-            this.clasificacion = filas.filter((item: ClasificacionRow) =>
-              idsEquiposTorneo.includes(Number(item.equipoId)) // 👈 compara número con número
-            );
-            this.aplicarRachas();
-            this.aplicarMovimiento();
-          },
-          error: (err) => {
+  cargarTabla(): void {
+    if (!this.idTorneo) return;
+
+    const peticionId = ++this.peticionTablaId;
+    const jornada = this.jornadaMostrada;
+    this.cargandoTabla = true;
+
+    const tabla$ = this.jornadaSeleccionada !== 'actual' && jornada !== null
+      ? this.tablaService.getTablaGeneralByIdtorneoAndJornada(this.idTorneo, jornada)
+      : this.tablaService.getTablaGeneralById(this.idTorneo);
+
+    const tablaAnterior$ = jornada !== null && jornada > 1
+      ? this.tablaService.getTablaGeneralByIdtorneoAndJornada(this.idTorneo, jornada - 1)
+      : of([]);
+
+    const equipos$ = this.equiposTorneoIds !== null
+      ? of(this.equiposTorneoIds)
+      : this.equiposService.getTeamsByTournaments(String(this.idTorneo)).pipe(
+          map((equipos: any) => this.extraerIdsEquipos(equipos)),
+          tap((ids) => { this.equiposTorneoIds = ids; }),
+          catchError((err) => {
             console.warn('No se pudieron obtener los equipos del torneo:', err);
-            this.clasificacion = filas;
-            this.aplicarRachas();
-            this.aplicarMovimiento();
-          }
-        });
+            return of(null);
+          })
+        );
+
+    forkJoin({ tabla: tabla$, anterior: tablaAnterior$, ids: equipos$ }).subscribe({
+      next: ({ tabla, anterior, ids }) => {
+        if (peticionId !== this.peticionTablaId) return;
+
+        this.tablaAnteriorBackend = this.filtrarEquipos(anterior as ClasificacionRow[], ids);
+        this.clasificacion = this.filtrarEquipos(tabla as ClasificacionRow[], ids);
+        this.actualizarFechaDesdePartidos();
+        this.nombreArchivo = this.construirNombreArchivo();
+        this.aplicarRachas();
+        this.aplicarMovimiento();
+        this.cargandoTabla = false;
       },
       error: (err) => {
+        if (peticionId !== this.peticionTablaId) return;
+
         console.error('Error al obtener la tabla general:', err);
         this.clasificacion = [];
+        this.tablaAnteriorBackend = [];
+        this.cargandoTabla = false;
       }
     });
+  }
+
+  private extraerIdsEquipos(equipos: any): number[] {
+    if (!Array.isArray(equipos)) return [];
+    return equipos
+      .map((e: any) => e.teams?.id)
+      .filter((id: any) => id !== undefined && id !== null)
+      .map(Number);
+  }
+
+  private filtrarEquipos(
+    filas: ClasificacionRow[],
+    idsEquiposTorneo: number[] | null
+  ): ClasificacionRow[] {
+    if (!Array.isArray(filas)) return [];
+    if (idsEquiposTorneo === null) return filas;
+    return filas.filter((item: ClasificacionRow) =>
+      idsEquiposTorneo.includes(Number(item.equipoId))
+    );
+  }
+
+  private partidosHastaJornada(jornada: number | null): any[] {
+    if (jornada === null) return this.partidos;
+    return this.partidos.filter((partido) => {
+      const matchday = Number(partido.matchday);
+      return Number.isFinite(matchday) && matchday <= jornada;
+    });
+  }
+
+  private actualizarFechaDesdePartidos(): void {
+    const partidos = this.partidosHastaJornada(this.jornadaMostrada);
+    const fechas = partidos
+      .map((partido) => partido.date)
+      .filter((fecha: string) => !!fecha)
+      .sort();
+
+    if (fechas.length === 0) return;
+
+    const ultimaFecha = new Date(`${fechas[fechas.length - 1]}T00:00:00`);
+
+    if (!Number.isNaN(ultimaFecha.getTime())) {
+      ultimaFecha.setDate(ultimaFecha.getDate() + 1);
+      this.fecha = this.formatearFecha(ultimaFecha);
+    }
+  }
+
+  private construirNombreArchivo(): string {
+    const fecha = new Date().toISOString().split('T')[0];
+    const base = `tabla-general-${this.liga}-${this.categoria}-${fecha}`;
+    const jornada = this.jornadaMostrada;
+
+    return jornada !== null && this.jornadaSeleccionada !== 'actual'
+      ? `${base}-jornada-${jornada}`
+      : base;
   }
 
   private obtenerPartidosDelTorneo(idTorneo: number): void {
@@ -182,39 +265,32 @@ export class TablageneralComponent implements OnInit {
         this.partidos = Array.isArray(partidos) ? partidos : [];
         this.partidosDisponibles = true;
 
-        if (this.partidos.length === 0) {
-          this.aplicarRachas();
-          this.aplicarMovimiento();
-          return;
+        const partidosConResultado = this.partidos.filter(
+          (partido) =>
+            partido.pointsLocal !== null && partido.pointsLocal !== undefined &&
+            partido.pointsVisitan !== null && partido.pointsVisitan !== undefined
+        );
+
+        const jornadas = Array.from(
+          new Set(
+            partidosConResultado
+              .map((partido) => Number(partido.matchday))
+              .filter((jornada) => Number.isFinite(jornada) && jornada >= 1)
+          )
+        ).sort((a, b) => a - b);
+
+        this.jornadasDisponibles = [...jornadas].reverse();
+        this.jornada = jornadas.length > 0 ? jornadas[jornadas.length - 1] : null;
+
+        if (this.jornadaSeleccionada !== 'actual' && !jornadas.includes(Number(this.jornadaSeleccionada))) {
+          this.jornadaSeleccionada = 'actual';
         }
 
-        const jornadas = this.partidos
-          .map((partido) => Number(partido.matchday))
-          .filter((jornada) => Number.isFinite(jornada));
-
-        if (jornadas.length > 0) {
-          this.jornada = Math.max(...jornadas);
-        }
-
-        const fechas = this.partidos
-          .map((partido) => partido.date)
-          .filter((fecha: string) => !!fecha)
-          .sort();
-
-        if (fechas.length > 0) {
-          const ultimaFecha = new Date(`${fechas[fechas.length - 1]}T00:00:00`);
-
-          if (!Number.isNaN(ultimaFecha.getTime())) {
-            ultimaFecha.setDate(ultimaFecha.getDate() + 1);
-            this.fecha = this.formatearFecha(ultimaFecha);
-          }
-        }
-
-        this.aplicarRachas();
-        this.aplicarMovimiento();
+        this.cargarTabla();
       },
       error: (err) => {
         console.warn('No se pudo obtener la jornada/fecha de los partidos:', err);
+        this.cargarTabla();
       }
     });
   }
@@ -222,7 +298,7 @@ export class TablageneralComponent implements OnInit {
   private aplicarRachas(): void {
     if (!this.partidosDisponibles || this.clasificacion.length === 0) return;
 
-    const rachas = this.calcularRachas(this.partidos, 5);
+    const rachas = this.calcularRachas(this.partidosHastaJornada(this.jornadaMostrada), 5);
 
     this.clasificacion = this.clasificacion.map((equipo) => ({
       ...equipo,
@@ -377,7 +453,7 @@ export class TablageneralComponent implements OnInit {
       liga: this.liga,
       categoria: this.categoria,
       idTorneo: this.idTorneo,
-      jornada: this.jornada,
+      jornada: this.jornadaMostrada,
       fecha: this.fecha,
       clasificacion: this.sinMovimiento(this.clasificacion)
     };
@@ -486,24 +562,11 @@ export class TablageneralComponent implements OnInit {
   private aplicarMovimiento(): void {
     if (this.clasificacion.length === 0) return;
 
-    if (!this.referenciaCargada || this.referenciaClasificacion.length === 0) {
-      this.clasificacion = this.clasificacion.map((equipo) => ({
-        ...equipo,
-        movimiento: null
-      }));
-      return;
-    }
+    const tablaReferencia = this.referenciaCargada && this.referenciaClasificacion.length > 0
+      ? this.referenciaClasificacion
+      : this.tablaAnteriorBackend;
 
-    const posicionesAnteriores = new Map<string, number>();
-
-    this.referenciaClasificacion.forEach((equipo, index) => {
-      if (equipo.equipoId === null || equipo.equipoId === undefined) return;
-
-      const key = String(equipo.equipoId);
-      if (!key) return;
-
-      posicionesAnteriores.set(key, index + 1);
-    });
+    const posicionesAnteriores = this.construirPosiciones(tablaReferencia);
 
     this.clasificacion = this.clasificacion.map((equipo, index) => {
       const key = equipo.equipoId === null || equipo.equipoId === undefined
@@ -516,6 +579,21 @@ export class TablageneralComponent implements OnInit {
 
       return { ...equipo, movimiento };
     });
+  }
+
+  private construirPosiciones(clasificacion: ClasificacionRow[]): Map<string, number> {
+    const posiciones = new Map<string, number>();
+
+    clasificacion.forEach((equipo, index) => {
+      if (equipo.equipoId === null || equipo.equipoId === undefined) return;
+
+      const key = String(equipo.equipoId);
+      if (!key || posiciones.has(key)) return;
+
+      posiciones.set(key, index + 1);
+    });
+
+    return posiciones;
   }
 
   private persistirReferenciaCargada(): boolean {
@@ -549,7 +627,7 @@ export class TablageneralComponent implements OnInit {
   private nombreReferenciaActual(): string {
     const partes: string[] = [];
 
-    if (this.jornada) partes.push(`Jornada ${this.jornada}`);
+    if (this.jornadaMostrada) partes.push(`Jornada ${this.jornadaMostrada}`);
     if (this.fecha) partes.push(this.fecha);
 
     return partes.length > 0 ? partes.join(' · ') : 'Referencia guardada';
