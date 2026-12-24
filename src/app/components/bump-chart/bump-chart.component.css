@@ -1,0 +1,192 @@
+.bump-panel {
+  max-width: 1080px;
+  margin: 16px auto;
+  padding: 12px 16px;
+  border: 1px solid #d8dee9;
+  border-radius: 8px;
+  background: #f8fafc;
+  font-family: Arial, sans-serif;
+}
+
+.bump-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.bump-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bump-logo-liga {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.bump-header h3 {
+  margin: 0;
+  font-size: 16px;
+  color: #1c2b5e;
+}
+
+.bump-detalle {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.bump-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bump-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #1c2b5e;
+}
+
+.bump-select select,
+.bump-acciones ::ng-deep .btn-descargar {
+  padding: 6px 10px;
+  border: 1px solid #b8c4d4;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1c2b5e;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.bump-acciones ::ng-deep .btn-descargar:hover {
+  background: #e8f1ff;
+}
+
+.bump-select select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bump-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #1c2b5e;
+  cursor: pointer;
+}
+
+.bump-toggle input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.bump-layout {
+  display: flex;
+  align-items: stretch;
+}
+
+.bump-lista {
+  flex: 0 0 210px;
+  min-width: 0;
+  padding-right: 8px;
+}
+
+.bump-lista-titulo {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+}
+
+.bump-fila {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #334155;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.bump-fila:hover {
+  background: #e8f1ff;
+}
+
+.bump-fila-activa {
+  background: #dbeafe;
+  color: #0c4a6e;
+  font-weight: bold;
+}
+
+.bump-fila-atenuada {
+  opacity: 0.45;
+}
+
+.bump-fila-color {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.bump-fila-logo {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.bump-fila-nombre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bump-fila-pos {
+  margin-left: auto;
+  padding-left: 6px;
+  flex: 0 0 auto;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.bump-chart {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 320px;
+}
+
+.bump-estado,
+.bump-error,
+.bump-nota {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.bump-estado {
+  color: #1c2b5e;
+}
+
+.bump-error {
+  color: #c0392b;
+}
+
+.bump-nota {
+  color: #64748b;
+}

@@ -1,3 +1,5 @@
+import { environment } from '../../environments/environment';
+
 export interface PosterTheme {
   background: string;
   shadow: string;
@@ -135,6 +137,7 @@ export const LIGAS_THEME: Record<string, LigaTheme> = {
     poster: POSTER_AGUIGOL
   },
   ED: {
+    logo: 'ligaED.png',
     headerBg: '#e0f2fe',
     headerText: '#0c4a6e',
     headerSubtext: '#0369a1',
@@ -148,6 +151,7 @@ export const LIGAS_THEME: Record<string, LigaTheme> = {
     poster: POSTER_ED
   },
   PRO: {
+    logo: 'ligaPRO.png',
     headerBg: '#1e293b',
     headerText: '#f8fafc',
     headerSubtext: '#cbd5e1',
@@ -170,4 +174,11 @@ export function getTemaLiga(liga?: string): LigaTheme {
 
 export function getTemaPoster(liga?: string): PosterTheme {
   return getTemaLiga(liga).poster;
+}
+
+export function getLogoLigaUrl(liga?: string): string | null {
+  const logo = getTemaLiga(liga).logo;
+  if (!logo) return null;
+  if (logo.startsWith('http://') || logo.startsWith('https://')) return logo;
+  return `${environment.baseUrlPublic}/teams/${logo}`;
 }

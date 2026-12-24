@@ -1,0 +1,92 @@
+<section class="bump-panel" id="bump-panel-captura">
+  <header class="bump-header">
+    <div class="bump-titulo">
+      <img
+        *ngIf="logoLigaUrl"
+        class="bump-logo-liga"
+        [src]="logoLigaUrl"
+        [alt]="'Escudo ' + (liga || 'liga')"
+        (error)="ocultarLogo($event)"
+      />
+      <div>
+        <h3>Evolución de posiciones</h3>
+        <p class="bump-detalle">
+          <ng-container *ngIf="liga">Liga {{ liga }}</ng-container>
+          <ng-container *ngIf="categoria"> · {{ categoria }}</ng-container>
+          <ng-container *ngIf="nombreTorneo"> · {{ nombreTorneo }}</ng-container>
+          <ng-container *ngIf="ultimaJornada !== null"> · Jornada {{ ultimaJornada }}</ng-container>
+        </p>
+      </div>
+    </div>
+
+    <div class="bump-acciones">
+      <label class="bump-select" data-html2canvas-ignore="true">
+        Equipo
+        <select
+          [(ngModel)]="equipoSeleccionado"
+          (ngModelChange)="actualizarEstilos()"
+          [disabled]="equipos.length === 0"
+        >
+          <option value="todos">Todos</option>
+          <option *ngFor="let opcion of opcionesEquipo" [value]="opcion.id">
+            {{ opcion.nombre }}
+          </option>
+        </select>
+      </label>
+
+      <label class="bump-toggle" data-html2canvas-ignore="true">
+        <input
+          type="checkbox"
+          [(ngModel)]="mostrarLogosEnPuntos"
+          (ngModelChange)="actualizarEstilos()"
+          [disabled]="equipos.length === 0"
+        />
+        Logos en todos los puntos
+      </label>
+
+      <app-btn-descargar
+        *ngIf="equipos.length > 0"
+        data-html2canvas-ignore="true"
+        targetId="bump-panel-captura"
+        [nombreArchivo]="nombreArchivoDescarga"
+      ></app-btn-descargar>
+    </div>
+  </header>
+
+  <p class="bump-estado" *ngIf="cargando">Cargando posiciones por jornada…</p>
+  <p class="bump-error" *ngIf="error">{{ error }}</p>
+  <p class="bump-estado" *ngIf="!cargando && !error && equipos.length === 0">
+    Aún no hay jornadas con resultados para mostrar.
+  </p>
+
+  <div class="bump-layout" *ngIf="!cargando && !error && equipos.length > 0">
+    <div class="bump-lista">
+      <p class="bump-lista-titulo">Clasificación final</p>
+      <div
+        class="bump-fila"
+        *ngFor="let fila of filasPanel"
+        [class.bump-fila-activa]="fila.id === equipoSeleccionado"
+        [class.bump-fila-atenuada]="equipoSeleccionado !== 'todos' && fila.id !== equipoSeleccionado"
+        (click)="seleccionarEquipo(fila.id)"
+        [title]="'Seleccionar ' + fila.nombre"
+      >
+        <span class="bump-fila-color" [style.background-color]="fila.color"></span>
+        <img
+          *ngIf="fila.logoUrl"
+          class="bump-fila-logo"
+          [src]="fila.logoUrl"
+          [alt]="fila.nombre"
+          (error)="ocultarLogo($event)"
+        />
+        <span class="bump-fila-nombre">{{ fila.nombre }}</span>
+        <span class="bump-fila-pos">#{{ fila.posicion }}</span>
+      </div>
+    </div>
+
+    <div #contenedorGrafica class="bump-chart" [style.height.px]="alturaGrafica"></div>
+  </div>
+
+  <p class="bump-nota" *ngIf="!cargando && !error && equipos.length > 0">
+    Línea punteada: jornadas antes de entrar a la tabla (puesto de espera desde J1).
+  </p>
+</section>

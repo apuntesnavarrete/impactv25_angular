@@ -255,6 +255,7 @@ src/
 | | `getPlayerStatsByMatchId` | `GET /PlayerStatistics/partido/{id}` | |
 | `TablaGeneralService` | `getTablaGeneralById` | `GET /tablageneral/{idtorneo}` | Tabla acumulada final |
 | | `getTablaGeneralByIdtorneoAndJornada` | `GET /tablageneral/{idtorneo}/jornada/{jornada}` | Tabla acumulada hasta esa jornada (`jornada >= 1`); el orden del array da la posición |
+| | `getEvolucionPorJornada` | `forkJoin` de `GET /tablageneral/{idtorneo}/jornada/{jornada}` | Posiciones por jornada para el bump chart; cacheado por torneo (`shareReplay(1)`) |
 | `GoleadoresService` | `getGoleadoresByTorneo` | `GET /goleo/{idTorneo}` | |
 | | `getGoleadoresMesPorLiga` | `GET /goleo/goleadores-mes/{anio}/{mes}/liga/{liga}` | |
 | | `getGoleadoresMesPorTorneo` | `GET /goleo/goleadores-mes/{anio}/{mes}/{idTorneo}` | |

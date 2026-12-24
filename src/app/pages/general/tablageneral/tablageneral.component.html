@@ -19,6 +19,15 @@
     Mostrando tabla hasta la jornada {{ jornadaMostrada }}
     <ng-container *ngIf="!referenciaCargada">· flechas vs. jornada anterior</ng-container>
   </span>
+
+  <button
+    type="button"
+    class="jornada-evolucion-btn"
+    (click)="toggleEvolucion()"
+    [disabled]="jornadasDisponibles.length === 0"
+  >
+    {{ mostrarEvolucion ? 'Ocultar evolución de posiciones' : 'Ver evolución de posiciones' }}
+  </button>
 </section>
 
 <app-btn-descargar
@@ -144,3 +153,12 @@
 <div *ngIf="mostrarJson">
   <pre>{{ clasificacion | json }}</pre>
 </div>
+
+<app-bump-chart
+  *ngIf="mostrarEvolucion"
+  [idTorneo]="idTorneo"
+  [jornadasDisponibles]="jornadasDisponibles"
+  [liga]="liga"
+  [categoria]="categoria"
+  [nombreTorneo]="nombreTorneo"
+></app-bump-chart>

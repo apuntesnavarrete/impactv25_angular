@@ -7,6 +7,7 @@ import { catchError, map, tap } from 'rxjs/operators';
 import { TablaGeneralLayerComponent } from '../../../components/tablageneralLayer/tablageneral-layer/tablageneral-layer.component';
 import { TablaGeneralPosterComponent } from '../../../components/tablageneralLayer/tablageneral-poster/tablageneral-poster.component';
 import { BtnDescargarComponent } from '../../../components/utils/btn-descargar/btn-descargar.component';
+import { BumpChartComponent } from '../../../components/bump-chart/bump-chart.component';
 import { ActivatedRoute } from '@angular/router';
 import { TournamentsApiService } from '../../../service/peticiones/torneos/torneos.service';
 import { MenuCategoriaComponent } from "../../../menu/menu-categoria/menu-categoria.component";
@@ -37,7 +38,7 @@ interface ClasificacionRow {
 @Component({
   selector: 'app-tablageneral',
   standalone: true,
-  imports: [CommonModule, FormsModule, TablaGeneralLayerComponent, TablaGeneralPosterComponent, BtnDescargarComponent, MenuCategoriaComponent],
+  imports: [CommonModule, FormsModule, TablaGeneralLayerComponent, TablaGeneralPosterComponent, BtnDescargarComponent, MenuCategoriaComponent, BumpChartComponent],
   templateUrl: './tablageneral.component.html',
   styleUrls: ['./tablageneral.component.css']
 })
@@ -47,8 +48,10 @@ export class TablageneralComponent implements OnInit {
   idTorneo: number | null = null;
   mostrarJson: boolean = false; // 👈 nueva variable
   mostrarTablaSimple: boolean = false;
+  mostrarEvolucion = false;
   liga?: string;
   categoria?: string;
+  nombreTorneo = '';
   nombreArchivo: string = 'tabla-general';
   jornada: number | null = null;
   jornadaSeleccionada: number | 'actual' = 'actual';
@@ -83,6 +86,10 @@ export class TablageneralComponent implements OnInit {
 
   toggleTablaSimple(): void {
     this.mostrarTablaSimple = !this.mostrarTablaSimple;
+  }
+
+  toggleEvolucion(): void {
+    this.mostrarEvolucion = !this.mostrarEvolucion;
   }
 
   getDFG(equipo: ClasificacionRow): number {
@@ -139,6 +146,7 @@ export class TablageneralComponent implements OnInit {
           )[0];
           const id = torneoMasReciente.id;
           this.idTorneo = id;
+          this.nombreTorneo = torneoMasReciente.idName ?? '';
 
           this.cargarReferenciaLocal(true);
           this.obtenerPartidosDelTorneo(id);

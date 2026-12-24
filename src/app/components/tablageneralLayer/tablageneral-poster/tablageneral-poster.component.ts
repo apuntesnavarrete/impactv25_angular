@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input } from '@angular/core';
 import { environment } from '../../../../environments/environment';
-import { getTemaPoster } from '../../../config/ligas-theme.config';
+import { getLogoLigaUrl, getTemaPoster } from '../../../config/ligas-theme.config';
 
 type ResultadoRacha = 'V' | 'E' | 'D' | 'N';
 
@@ -54,17 +54,7 @@ export class TablaGeneralPosterComponent {
   }
 
   getLogoLiga(): string | null {
-    const liga = (this.liga ?? '').toUpperCase();
-
-    if (liga === 'AGUIGOL') {
-      return `${this.apiruta}/teams/aguigol.png`;
-    }
-
-    if (liga === 'ED' || liga === 'PRO') {
-      return `${this.apiruta}/teams/liga${liga}.png`;
-    }
-
-    return null;
+    return getLogoLigaUrl(this.liga);
   }
 
   getCategoriaLabel(): string {
